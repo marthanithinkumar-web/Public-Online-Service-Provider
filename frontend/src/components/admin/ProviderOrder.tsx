@@ -3,8 +3,9 @@ import {saveFreeProviderOrder} from '../../services/admin'
 
 type Role='client'|'admin'
 
-export default function ProviderOrder({role,order,onSave}:{role:Role;order:string[];onSave:()=>Promise<void>}){
+export default function ProviderOrder({role,order,models,allowed,onSave}:{role:Role;order:string[];models:Record<string,string>;allowed:Record<string,string[]>;onSave:()=>Promise<void>}){
   const [selected,setSelected]=useState(order)
+  const [choices,setChoices]=useState(models)
   const [busy,setBusy]=useState(false)
   const [status,setStatus]=useState('')
   function move(index:number){
@@ -15,14 +16,16 @@ export default function ProviderOrder({role,order,onSave}:{role:Role;order:strin
   async function save(){
     setBusy(true);setStatus('')
     try{
-      await saveFreeProviderOrder(role,selected)
+      await saveFreeProviderOrder(role,selected,choices)
       await onSave()
       setStatus('Saved.')
     }catch{setStatus('Could not save the provider order.')}
     finally{setBusy(false)}
   }
   return <fieldset disabled={busy}><legend>{role==='client'?'Client':'Admin'} provider order</legend>
-    <ol>{selected.map((name,i)=><li key={name}>{name}{' '}
+    <ol>{selected.map((name,i)=><li key={name}><label>{name} model <select value={choices[name]} onChange={e=>setChoices({...choices,[name]:e.target.value})}>
+        {(allowed[name]||[]).map(model=><option key={model}>{model}</option>)}
+      </select></label>{' '}
       <button type="button" disabled={i===0} onClick={()=>move(i)} aria-label={'Move '+name+' earlier'}>Move up</button>{' '}
       <button type="button" onClick={()=>setSelected(selected.filter(item=>item!==name))} aria-label={'Disable '+name}>Disable</button>
     </li>)}</ol>

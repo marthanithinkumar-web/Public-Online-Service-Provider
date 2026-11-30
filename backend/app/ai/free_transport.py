@@ -46,6 +46,7 @@ class FreeTransport(ProviderAdapter):
 
     def __init__(self, name):
         self.name = name
+        self.reserved_model = None
         self.key_env = KEYS[name]
         self.reported_tokens = None
 
@@ -75,7 +76,7 @@ class FreeTransport(ProviderAdapter):
     def stream_prompt(self, role, prompt):
         if self.name != 'groq' or role not in ('client', 'admin') or not self.eligible():
             raise ProviderError('disabled', 'Free streaming is unavailable.')
-        payload = {'model': MODELS['groq'][role], 'max_tokens': 256, 'stream': True,
+        payload = {'model': self.reserved_model or MODELS['groq'][role], 'max_tokens': 256, 'stream': True,
                    'messages': [{'role': 'user', 'content': prompt}]}
         deadline = monotonic() + 12
         with requests.post('https://api.groq.com/openai/v1/chat/completions',
@@ -117,7 +118,7 @@ class FreeTransport(ProviderAdapter):
         self.reported_tokens = None
         if role not in ('client', 'admin') or not self.eligible():
             raise ProviderError('disabled', 'Free-tier account is unverified.')
-        model = MODELS[self.name][role]
+        model = self.reserved_model or MODELS[self.name][role]
         instructions = 'Answer this synthetic POSP support evaluation briefly in the requested language.'
         if self.name == 'gemini':
             adapter = GeminiProvider()

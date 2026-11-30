@@ -26,3 +26,5 @@ AI Operations offers a streaming Groq benchmark for a fixed example in English, 
 AI Operations supports per-role ordering and disabling on a running instance. An empty order selects local-only behavior. All workers reserve from one 25-attempt daily UTC allowance per provider, including benchmarks. State is a private atomic JSON file under the instance temporary directory. A replacement instance starts fresh. Set POSP_CLIENT_AI_PRIORITY and POSP_ADMIN_AI_PRIORITY for deployment defaults. Runtime controls cannot override credentials, model allowlists or free-account verification.
 
 For client messages, Accept application/x-ndjson requests streaming only for opted-in exact public FAQ topics in local mode. The server selects a fixed prompt and never interpolates customer text. Clients discard partial text on reset and render the saved reply on done. Other messages retain the JSON response contract.
+
+AI Operations can select each role's model from the provider allowlist. Its selection is part of the instance-local routing settings. A model change cannot enable a provider or bypass the account verification gate.

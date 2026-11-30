@@ -54,3 +54,13 @@ def test_role_controls_require_admin_and_reject_invalid_input(client, monkeypatc
         assert client.put(path, json={'order': order}).status_code == 400
     assert client.put(path, json={'order': ['gemini', 'groq']}).status_code == 200
     assert state.snapshot()['orders']['admin'] == ['gemini', 'groq']
+
+def test_model_selection_rejects_unlisted_and_uses_reserved_model(monkeypatch):
+    from app.ai import free_router as router
+    state.set_order('client', ['groq'], {'groq':'openai/gpt-oss-120b'})
+    with pytest.raises(ValueError):
+        state.set_order('client', ['groq'], {'groq':'paid-model'})
+    assert state.snapshot()['models']['client']['groq'] == 'openai/gpt-oss-120b'
+    monkeypatch.setattr(router.FreeTransport, 'eligible', lambda self: True)
+    monkeypatch.setattr(router.FreeTransport, 'synthetic_reply', lambda self, role, prompt: self.reserved_model)
+    assert router.benchmark_reply('groq', 'client', 'English') == 'openai/gpt-oss-120b'

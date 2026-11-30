@@ -51,8 +51,8 @@ export default function AiOperations(){
       <p>Remaining requests cover all workers on this instance today (UTC). Token, failure and cache counts cover this worker.</p>
       {overview.ai.free_routing.shared?.orders && <details><summary>Edit provider routing</summary>
         <p>Changes apply to this running instance. A deployment restores the configured priorities. Only verified free accounts can receive requests.</p>
-        {(['client','admin'] as const).map(role=><ProviderOrder key={role+JSON.stringify(overview.ai.free_routing.shared.orders[role])}
-          role={role} order={overview.ai.free_routing.shared.orders[role]} onSave={refresh}/>)}
+        {(['client','admin'] as const).map(role=><ProviderOrder key={JSON.stringify([role,overview.ai.free_routing.shared.orders[role],overview.ai.free_routing.shared.models?.[role]])}
+          role={role} models={overview.ai.free_routing.shared.models?.[role]||{}} allowed={overview.ai.free_routing.shared.allowed_models||{}} order={overview.ai.free_routing.shared.orders[role]} onSave={refresh}/>)}
       </details>}
       {Object.entries(overview.ai.free_routing.providers).map(([name, raw])=>{
         const provider = raw as {eligible:boolean;cooling_down:boolean;remaining_requests?:number;failures?:number;reported_tokens?:number;attempts_without_usage?:number}

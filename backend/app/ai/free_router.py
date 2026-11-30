@@ -56,7 +56,7 @@ def _reserved_attempt(name, role):
         _roll_day()
         if _cooldown.get(name, 0) > monotonic() or _counts[name] >= _DAILY_LIMIT:
             raise ProviderError('rate_limited', 'Free-provider request budget or cooldown is active.')
-        routing_state.reserve(name, role, _DAILY_LIMIT)
+        adapter.reserved_model = routing_state.reserve(name, role, _DAILY_LIMIT)
         _counts[name] += 1
         reserved_day = _day
     start = monotonic()
@@ -113,10 +113,12 @@ def _faq_events(key, role, streaming):
         yield {'answer': local}
         return
     try:
-        order = routing_state.snapshot()['orders'][role]
+        config = routing_state.snapshot()
+        order = config['orders'][role]
+        models = tuple(config['models'][role][name] for name in order)
     except ProviderError:
-        order = []
-    cache_key = (role, tuple(order), *key)
+        order, models = [], ()
+    cache_key = (role, tuple(order), models, *key)
     with _lock:
         _roll_day()
         cached = _cache.get(cache_key)
