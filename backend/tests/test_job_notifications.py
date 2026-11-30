@@ -497,7 +497,8 @@ def test_rbi_priority_parser_uses_india_local_date(monkeypatch):
     assert parse_rbi(html, 'https://opportunities.rbi.org.in/Scripts/Vacancies.aspx') == []
 
 
-def test_sbi_parser_discovers_official_manager_security_opening():
+def test_sbi_parser_discovers_official_manager_security_opening(monkeypatch):
+    monkeypatch.setattr('app.jobs.priority_sources.india_today', lambda: date(2026, 11, 24))
     from app.jobs.priority_sources import parse_sbi
 
     html = '''

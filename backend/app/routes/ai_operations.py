@@ -400,10 +400,10 @@ def save_routing_order(role):
     if not _require_admin():
         return jsonify({'error': 'Unauthorized'}), 401
     payload = request.get_json(silent=True)
-    if not isinstance(payload, dict) or set(payload) != {'order'}:
+    if not isinstance(payload, dict) or 'order' not in payload or set(payload) - {'order', 'models'}:
         return jsonify({'error': 'Expected a provider order.'}), 400
     try:
-        set_order(role, payload['order'])
+        set_order(role, payload['order'], payload.get('models'))
     except ValueError:
         return jsonify({'error': 'Invalid role or provider order.'}), 400
     except ProviderError as exc:

@@ -475,7 +475,8 @@ def test_generic_rbi_parser_extracts_explicit_application_cutoff_time():
     assert items[0].deadline_cutoff_time.isoformat(timespec='minutes') == '17:00'
 
 
-def test_sbi_grouped_parser_includes_current_manager_security_opening():
+def test_sbi_grouped_parser_includes_current_manager_security_opening(monkeypatch):
+    monkeypatch.setattr('app.jobs.priority_sources.india_today', lambda: date(2026, 11, 24))
     html = '''
       <p>RECRUITMENT OF SPECIALIST CADRE OFFICERS ON REGULAR BASIS FOR THE POST OF MANAGER(SECURITY)/DEPUTY MANAGER (Apply Online from 04.11.2026 TO 25.11.2026)</p>
       <p>ADVERTISEMENT NO: CRPD/SCO/2026-27/28</p>
@@ -490,6 +491,9 @@ def test_sbi_grouped_parser_includes_current_manager_security_opening():
     assert items[0].deadline.isoformat() == '2026-11-25'
     assert items[0].official_notice_url.startswith('https://sbi.bank.in/documents/')
     assert items[0].application_url == 'https://ibpsreg.ibps.in/sbirscooct26/'
+
+    monkeypatch.setattr('app.jobs.priority_sources.india_today', lambda: date(2026, 11, 26))
+    assert parse_sbi(html, 'https://sbi.bank.in/web/careers/current-openings') == []
 
 
 def test_job_snapshot_serializes_deadline_today_warning_and_cutoff():

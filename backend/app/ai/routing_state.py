@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from .free_transport import KEYS
+from .free_transport import KEYS, MODELS
 from .providers.errors import ProviderError
 
 
@@ -26,6 +26,16 @@ def _directory():
 def _valid_order(order):
     return isinstance(order, list) and len(order) <= len(KEYS) and all(
         isinstance(name, str) and name in KEYS for name in order) and len(set(order)) == len(order)
+
+
+def _valid_models(models):
+    return isinstance(models, dict) and all(
+        name in MODELS and model in MODELS[name].values() for name, model in models.items())
+
+
+def _models(data, role):
+    return {name: data.get('models', {}).get(role, {}).get(name, defaults[role])
+            for name, defaults in MODELS.items()}
 
 
 def _defaults(role):
@@ -52,6 +62,9 @@ def _state(write=False):
                 data = {'orders': {}, 'day': '', 'attempts': {}}
             orders = data['orders']
             counts = data['attempts']
+            models = data.get('models', {})
+            if not isinstance(models, dict) or not all(role in ROLES and _valid_models(value) for role, value in models.items()):
+                raise ValueError('Invalid models')
             if not isinstance(orders, dict) or not all(role in ROLES and _valid_order(order) for role, order in orders.items()):
                 raise ValueError('Invalid settings')
             if not isinstance(counts, dict) or not all(k in KEYS and type(v) is int and v >= 0 for k, v in counts.items()):
@@ -82,14 +95,20 @@ def _state(write=False):
 def snapshot():
     with _state() as data:
         return {'orders': {role: data['orders'].get(role, _defaults(role)) for role in ROLES},
+                'models': {role: _models(data, role) for role in ROLES},
+                'allowed_models': {name: list(dict.fromkeys(roles.values())) for name, roles in MODELS.items()},
                 'attempts': dict(data['attempts'])}
 
 
-def set_order(role, order):
+def set_order(role, order, models=None):
     if role not in ROLES or not _valid_order(order):
         raise ValueError('Choose each supported provider at most once.')
+    if models is not None and not _valid_models(models):
+        raise ValueError('Choose a supported free model.')
     with _state(write=True) as data:
         data['orders'][role] = list(order)
+        if models is not None:
+            data.setdefault('models', {})[role] = dict(models)
 
 
 def reserve(name, role, limit):
@@ -100,3 +119,4 @@ def reserve(name, role, limit):
         if used >= limit:
             raise ProviderError('rate_limited', 'The instance daily allowance is exhausted.')
         data['attempts'][name] = used + 1
+        return _models(data, role)[name]
