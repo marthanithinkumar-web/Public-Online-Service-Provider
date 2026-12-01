@@ -30,3 +30,5 @@ For client messages, Accept application/x-ndjson requests streaming only for opt
 AI Operations can select each role's model from the provider allowlist. Its selection is part of the instance-local routing settings. A model change cannot enable a provider or bypass the account verification gate.
 
 The shared instance file stores only aggregate attempts, reported token totals, failures and cooldown expiry. Missing usage includes requests that have not returned usage. Daily totals follow the UTC reservation day. A failure near midnight still opens the cooldown across midnight. The event list and cache-hit counter are worker-local. Replacing the instance resets its temporary state.
+
+For selectable-text PDFs, the notice reader loads a bundled parser on demand in a separate browser worker. It scans up to 30 pages, limits input to 4 MB, and terminates work after 15 seconds. The reader displays source excerpts and clears them when closed.

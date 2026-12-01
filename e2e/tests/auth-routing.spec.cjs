@@ -427,3 +427,34 @@ test('scholarship search keeps Telugu terms and handles mixed-language punctuati
   await search.fill('छात्रवृत्ति')
   await expect(page.getByText('No active scholarship matches',{exact:true})).toBeVisible()
 })
+
+
+test('notice reader extracts selectable PDF text locally and handles an invalid file',async({page})=>{
+  await installSession(page)
+  await mockClientWorkspace(page)
+  await page.route('**/api/messages/mine',route=>route.fulfill({json:{items:[],ai_enabled:true,ai_local_mode:true}}))
+  await page.goto('/messages')
+  await page.getByText('Read a public notice on this device',{exact:true}).click()
+  const requests=[]
+  page.on('request',request=>{
+    if(request.method()!=='GET')requests.push(request.url())
+  })
+  const content='BT /F1 12 Tf 20 100 Td (Documents: PDF fixture only) Tj ET\n'
+  const objects=['<</Type/Catalog/Pages 2 0 R>>','<</Type/Pages/Count 1/Kids[3 0 R]>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>',
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>','<</Length '+content.length+'>>\nstream\n'+content+'endstream']
+  let pdf='%PDF-1.4\n'
+  const offsets=[]
+  for(const [i,obj] of objects.entries()){offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+obj+'\nendobj\n'}
+  const start=pdf.length
+  pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+
+    'trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+start+'\n%%EOF\n'
+  const file=page.getByLabel('Notice file')
+  await file.setInputFiles({name:'notice.pdf',mimeType:'application/pdf',buffer:Buffer.from(pdf)})
+  await expect(page.getByText('Documents: PDF fixture only',{exact:true})).toBeVisible({timeout:15000})
+  await file.setInputFiles({name:'invalid.pdf',mimeType:'application/pdf',buffer:Buffer.from('not a PDF')})
+  await expect(page.getByText(/This PDF could not be read/)).toBeVisible()
+  await expect(page.getByText('Documents: PDF fixture only',{exact:true})).toHaveCount(0)
+  await expect(page.getByLabel('Your message')).toHaveValue('')
+  expect(requests).toEqual([])
+})
