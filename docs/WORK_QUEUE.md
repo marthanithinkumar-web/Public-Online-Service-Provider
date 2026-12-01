@@ -422,3 +422,7 @@ The customer thread permits one history refresh at a time. Starting a send cance
 Completed in code: same-instance provider cooldowns, daily failure counts, reported token totals and missing usage counts now cover all workers and all inference paths. A failed provider cannot spend another worker's allowance during cooldown. Cache hits and recent events remain worker-local. Cross-instance reporting and live latency and accuracy comparisons remain open. Verified hard-free provider accounts are required for live comparison; local POSP remains the production fallback. Preserve the non-AI work above.
 
 AI Operations offers per-language, per-role comparison of fixed ₹73 fee answers, including a built-in local baseline. Results show the model actually reserved and server elapsed time. Operator review and hard-free accounts are still required for external comparisons. No live external accuracy ranking is claimed.
+
+### Scholarship search and frontend security
+
+The scholarship directory and API preserve Hindi and Telugu query terms. The static feed revalidates its cached copy and recomputes source counts after excluding expired or nonmatching records. The router dependencies are updated to 7.18.5 for the December 1 production audit findings. Verify these changes with backend, browser, build and dependency checks. Live snapshot requests from the CLI received a managed challenge; production feed contents could not be verified through that client.

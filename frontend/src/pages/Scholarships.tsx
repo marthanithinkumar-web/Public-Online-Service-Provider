@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react'
 import {Link} from 'react-router-dom'
 import Seo from '../components/ui/Seo'
-import {fetchScholarships,Scholarship,scholarshipPath,scholarshipSourceLabel,scholarshipStatusLabel,scholarshipLastVerified} from '../services/scholarships'
+import {matchesScholarship,scholarshipSearchTokens,fetchScholarships,Scholarship,scholarshipPath,scholarshipSourceLabel,scholarshipStatusLabel,scholarshipLastVerified} from '../services/scholarships'
 
 type ScholarshipSort='deadline'|'newest'|'title'
 
@@ -10,8 +10,8 @@ export default function Scholarships(){
   useEffect(()=>{let active=true;fetchScholarships().then(data=>{if(active)setItems(data.items)}).catch(()=>active&&setError('Scholarships are temporarily unavailable.')).finally(()=>active&&setLoading(false));return()=>{active=false}},[])
   const options=useMemo(()=>({categories:Array.from(new Set(items.map(s=>s.category).filter(Boolean))).sort(),education:Array.from(new Set(items.map(s=>s.education_level).filter(Boolean))).sort(),regions:Array.from(new Set(items.map(s=>s.region).filter(Boolean))).sort()}),[items])
   const visible=useMemo(()=>{
-    const tokens=q.toLowerCase().split(/\s+/).filter(Boolean)
-    const result=items.filter(s=>tokens.every(t=>[s.title,s.provider,s.source_name,s.source_type,s.region,s.education_level,s.category,s.eligibility,s.academic_year].join(' ').toLowerCase().includes(t))).filter(s=>!category||s.category===category).filter(s=>!education||s.education_level===education).filter(s=>!region||s.region===region)
+    const tokens=scholarshipSearchTokens(q)
+    const result=items.filter(s=>matchesScholarship(s,tokens)).filter(s=>!category||s.category===category).filter(s=>!education||s.education_level===education).filter(s=>!region||s.region===region)
     return result.sort((a,b)=>sort==='title'?a.title.localeCompare(b.title):sort==='newest'?String(b.last_seen_at||b.verified_at||'').localeCompare(String(a.last_seen_at||a.verified_at||'')):String(a.deadline||'9999').localeCompare(String(b.deadline||'9999')))
   },[items,q,category,education,region,sort])
   return <section className="content-section"><Seo title="Scholarships & Application Assistance" description="Search active scholarships, review eligibility and get application assistance." path="/scholarships" index/>

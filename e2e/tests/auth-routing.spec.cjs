@@ -411,3 +411,19 @@ test('admin can compare the local fee baseline with external accounts disabled',
   await expect(page.getByText('सहायता शुल्क ₹73',{exact:true})).toBeVisible()
   await expect(page.getByText(/client · Hindi · 2.5 ms/)).toBeVisible()
 })
+
+test('scholarship search keeps Telugu terms and handles mixed-language punctuation',async({page})=>{
+  const date=new Date().toISOString()
+  const row={status:'active',source_type:'official',source_name:'Example source',source_url:'https://scholarships.gov.in/',
+    provider:'Example',status_evidence:'Applications are open',application_status:'open',source_checked_at:date}
+  const items=[{...row,slug:'telugu',id:'1',title:'ఉపకార Degree'},{...row,slug:'other',id:'2',title:'Other Degree'}]
+  const feed={items,count:2}
+  await page.route('**/data/scholarships.json',route=>route.fulfill({json:feed}))
+  await page.route('**/api/scholarships/**',route=>route.fulfill({json:feed}))
+  await page.goto('/scholarships')
+  const search=page.getByPlaceholder('Search scholarship, provider, course, state or category')
+  await search.fill('ఉపకార-degree')
+  await expect(page.getByText('1 active scholarship',{exact:true})).toBeVisible()
+  await search.fill('छात्रवृत्ति')
+  await expect(page.getByText('No active scholarship matches',{exact:true})).toBeVisible()
+})
