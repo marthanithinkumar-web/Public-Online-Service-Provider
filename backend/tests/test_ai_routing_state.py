@@ -64,3 +64,30 @@ def test_model_selection_rejects_unlisted_and_uses_reserved_model(monkeypatch):
     monkeypatch.setattr(router.FreeTransport, 'eligible', lambda self: True)
     monkeypatch.setattr(router.FreeTransport, 'synthetic_reply', lambda self, role, prompt: self.reserved_model)
     assert router.benchmark_reply('groq', 'client', 'English') == 'openai/gpt-oss-120b'
+
+def _record_worker_failure(directory):
+    os.environ['POSP_AI_STATE_DIR'] = directory
+    _, day = state.reserve('groq', 'admin', 25)
+    state.record_outcome('groq', day, 11, True)
+
+
+def test_worker_failure_shares_usage_and_blocks_next_worker(tmp_path, monkeypatch):
+    directory = str(tmp_path / 'metrics')
+    monkeypatch.setenv('POSP_AI_STATE_DIR', directory)
+    with ProcessPoolExecutor(max_workers=1) as pool:
+        pool.submit(_record_worker_failure, directory).result()
+    with pytest.raises(ProviderError):
+        state.reserve('groq', 'client', 25)
+    snapshot = state.snapshot()
+    assert snapshot['attempts']['groq'] == snapshot['failures']['groq'] == snapshot['reported']['groq'] == 1
+    assert snapshot['tokens']['groq'] == 11
+    assert snapshot['cooling_down']['groq']
+    monkeypatch.setattr(state, 'time', lambda: 9999999999)
+    state.reserve('groq', 'client', 25)
+
+
+def test_previous_day_outcome_cannot_inflate_today_totals():
+    state.record_outcome('groq', '2001-01-01', 99, True)
+    snapshot = state.snapshot()
+    assert snapshot['cooling_down']['groq']
+    assert snapshot['tokens'] == snapshot['failures'] == snapshot['reported'] == {}

@@ -416,3 +416,7 @@ The existing signed-in support composer negotiates streamed answers for opted-in
 Client and admin model preferences are restricted to each provider's existing allowlist. Model and quota reservations are read together across workers. External latency and accuracy rankings remain blocked until an account is verified to reject billable requests. All earlier filter, source, reliability and support requirements remain in the queue.
 
 The customer thread permits one history refresh at a time. Starting a send cancels an older refresh so a stale history response cannot overwrite a completed streamed reply. PR #229 also contains obsolete routing defaults and snapshots; its polling change has been reconciled separately here.
+
+### Shared provider health and consumption
+
+Completed in code: same-instance provider cooldowns, daily failure counts, reported token totals and missing usage counts now cover all workers and all inference paths. A failed provider cannot spend another worker's allowance during cooldown. Cache hits and recent events remain worker-local. Cross-instance reporting and live latency and accuracy comparisons remain open. Verified hard-free provider accounts are required for live comparison; local POSP remains the production fallback. Preserve the non-AI work above.
