@@ -390,3 +390,24 @@ test('client support streams a public FAQ and keeps its saved answer', async ({p
   await expect(page.getByLabel(/Use POSP AI for this reply/)).not.toBeChecked()
   expect(posted).toBe(1)
 })
+
+test('admin can compare the local fee baseline with external accounts disabled', async ({page})=>{
+  await installSession(page,{isAdmin:true})
+  await page.route('**/api/**',route=>route.fulfill({json:{}}))
+  await page.route('**/api/admin/ai/overview',route=>route.fulfill({json:{ai:{free_routing:{
+    providers:{groq:{eligible:false,remaining_requests:25}},counts:{},events:[],
+    shared:{orders:{client:['groq'],admin:[]},attempts:{}}
+  }}}}))
+  await page.route('**/api/admin/ai/support-check',async route=>{
+    expect(route.request().postDataJSON()).toEqual({benchmark_provider:'builtin',role:'client',language:'Hindi'})
+    await route.fulfill({json:{provider:'builtin',role:'client',language:'Hindi',model:'posp-knowledge',elapsed_ms:2.5,answer:'सहायता शुल्क ₹73'}})
+  })
+  await page.goto('/admin/ai-operations')
+  await page.getByText('Compare fee answers',{exact:true}).click()
+  const group=page.getByRole('group',{name:'Fee check'})
+  await expect(group.getByRole('combobox',{name:/Provider/}).locator('option')).toHaveCount(1)
+  await group.getByRole('combobox',{name:/Answer language/}).selectOption('Hindi')
+  await group.getByRole('button',{name:'Run fee check'}).click()
+  await expect(page.getByText('सहायता शुल्क ₹73',{exact:true})).toBeVisible()
+  await expect(page.getByText(/client · Hindi · 2.5 ms/)).toBeVisible()
+})
