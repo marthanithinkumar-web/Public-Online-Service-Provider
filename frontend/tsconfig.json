@@ -6,6 +6,7 @@
     "jsx": "react-jsx",
     "module": "ESNext",
     "moduleResolution": "Node",
+    "paths": {"unpdf/pdfjs": ["./node_modules/unpdf/dist/pdfjs.d.mts"]},
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
