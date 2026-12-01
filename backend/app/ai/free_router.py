@@ -104,10 +104,19 @@ def stream_benchmark(role, language):
         yield from adapter.stream_fixture(role, language)
 
 
-def benchmark_reply(name, role, language):
+def benchmark_result(name, role, language):
     if name not in KEYS or role not in ('client', 'admin') or language not in ('English', 'Hindi', 'Telugu'):
         raise ProviderError('disabled', 'Unknown evaluation configuration.')
-    return _request(name, role, f'Explain in {language} that the fixture assistance fee is 73 INR.')
+    prompt = f'Explain in {language} that the fixture assistance fee is 73 INR.'
+    with _reserved_attempt(name, role) as adapter:
+        answer = adapter.synthetic_reply(role, prompt)
+        if not isinstance(answer, str) or not answer.strip():
+            raise ValueError('Empty provider response')
+        return answer, adapter.reserved_model
+
+
+def benchmark_reply(name, role, language):
+    return benchmark_result(name, role, language)[0]
 
 
 def faq_topic(question):

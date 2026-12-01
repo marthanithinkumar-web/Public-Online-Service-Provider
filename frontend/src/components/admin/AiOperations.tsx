@@ -1,4 +1,5 @@
 import ProviderOrder from './ProviderOrder'
+import FeeBenchmarks from './FeeBenchmarks'
 import FreeStreamCheck from './FreeStreamCheck'
 import React,{useEffect,useState} from 'react'
 import {fetchAiOperationsOverview,chatWithAiOperations,runAiJobSync} from '../../services/admin'
@@ -64,6 +65,7 @@ export default function AiOperations(){
         <ol>{overview.ai.free_routing.events.slice().reverse().map((event:{provider:string;result:string;latency_ms?:number},index:number)=>
           <li key={index}>{event.provider} · {event.result === 'ok' ? `Answered in ${event.latency_ms} ms` : 'Failed'}</li>)}</ol>
       </details>}
+      <FeeBenchmarks routing={overview.ai.free_routing}/>
       <FreeStreamCheck eligible={overview.ai.free_routing.providers.groq?.eligible === true}/>
     </section>}
     <div className="section-header">

@@ -95,3 +95,18 @@ export async function streamAiBenchmark(role:string,language:string,onText:(text
 export async function saveFreeProviderOrder(role:'client'|'admin',order:string[],models?:Record<string,string>){
   await api.put('/admin/ai/routing/'+role,{order,models},{headers:authHeader()})
 }
+
+export type FeeBenchmark = {
+  provider:string
+  role:string
+  language:string
+  answer:string
+  model:string
+  elapsed_ms:number
+}
+
+export async function runFeeBenchmark(provider:string,role:string,language:string){
+  const response=await api.post<FeeBenchmark>('/admin/ai/support-check',
+    {benchmark_provider:provider,role,language},{headers:authHeader(),timeout:20000})
+  return response.data
+}

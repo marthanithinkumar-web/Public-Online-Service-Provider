@@ -106,3 +106,16 @@ def test_global_disable_prevents_benchmark_traffic(monkeypatch):
     monkeypatch.setenv('POSP_GROQ_FREE_ONLY_VERIFIED', 'true')
     monkeypatch.setenv('POSP_AI_ENABLED', 'false')
     assert not router.FreeTransport('groq').eligible()
+
+@pytest.mark.parametrize('language,label', [('English','assistance fee'), ('Hindi','शुल्क'), ('Telugu','రుసుము')])
+def test_local_comparison_uses_only_catalog_fixture(client, monkeypatch, language, label):
+    from app.routes import ai_operations
+    monkeypatch.setattr(ai_operations, '_require_admin', lambda: True)
+    def forbidden(*args):
+        raise AssertionError('Local evaluation must not call a provider')
+    monkeypatch.setattr(ai_operations, 'benchmark_result', forbidden)
+    response = client.post('/api/admin/ai/support-check', json={'benchmark_provider':'builtin','language':language})
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data['model'] == 'posp-knowledge' and data['elapsed_ms'] >= 0
+    assert label in data['answer'] and '₹73' in data['answer']
