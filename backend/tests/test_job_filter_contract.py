@@ -242,3 +242,15 @@ def test_deadline_sort_before_pagination(client, monkeypatch, tmp_path):
         data = client.get(f'/api/jobs/?deadline=closing_soon&sort=deadline_soonest&page={page}&limit=1').get_json()
         assert (data['total'], data['page'], data['limit']) == (2, page, 1)
         assert [job['slug'] for job in data['items']] == [slug]
+
+
+@pytest.mark.parametrize(('query', 'expected'), [
+    ('తెలంగాణ-engineering', ['telugu']), ('भर्ती', ['hindi']), ('ఉద్యోగం', []),
+])
+def test_multilingual_job_search(client, tmp_path, monkeypatch, query, expected):
+    _write_snapshot(monkeypatch, tmp_path, [
+        _job('telugu', title='తెలంగాణ Engineering'), _job('hindi', title='भर्ती'),
+    ])
+    response = client.get('/api/jobs/', query_string={'q': query})
+    assert response.status_code == 200
+    assert [item['slug'] for item in response.get_json()['items']] == expected
