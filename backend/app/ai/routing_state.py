@@ -65,10 +65,19 @@ def _state(write=False):
             orders = data['orders']
             counts = data['attempts']
             models = data.get('models', {})
-            if not isinstance(models, dict) or not all(role in ROLES and _valid_models(value) for role, value in models.items()):
-                raise ValueError('Invalid models')
             if not isinstance(orders, dict) or not all(role in ROLES and _valid_order(order) for role, order in orders.items()):
                 raise ValueError('Invalid settings')
+            if not isinstance(models, dict):
+                raise ValueError('Invalid models')
+            for role, selection in models.items():
+                if role not in ROLES or not isinstance(selection, dict):
+                    raise ValueError('Invalid models')
+                if selection.get('cloudflare') == '@cf/meta/llama-3.1-8b-instruct':
+                    # An explicit retired pin requires the operator to re-enable this provider.
+                    del selection['cloudflare']
+                    orders[role] = [name for name in orders.get(role, _defaults(role)) if name != 'cloudflare']
+                if not _valid_models(selection):
+                    raise ValueError('Invalid models')
             if not isinstance(counts, dict) or not all(k in KEYS and type(v) is int and v >= 0 for k, v in counts.items()):
                 raise ValueError('Invalid counts')
             for field in ('failures', 'tokens', 'reported', 'cooldown_until'):

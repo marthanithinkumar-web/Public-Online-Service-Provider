@@ -438,3 +438,5 @@ The dashboard now aggregates daily cache hits and the last 32 provider outcomes 
 Simultaneous requests for the same public FAQ, role and language share an instance-wide nonblocking lock. A second worker answers locally without spending a provider request. OS file locks release on exit. The answer cache remains in worker memory.
 
 Job search now preserves Hindi and Telugu letters and combining marks in the public API and browser snapshot. Mixed English and regional-language terms must all match. API and browser fixtures cover positive and empty results.
+
+December 2 provider catalog review found that Cloudflare flags the former Llama model as unavailable. The adapter uses the listed FP8 version. Previously pinned roles require explicit re-enrollment. The OpenRouter public catalog returned zero prompt and completion prices for the allowlisted model. Neither check establishes account-level billing enforcement or measured answer quality.

@@ -34,3 +34,5 @@ The shared instance file stores only aggregate attempts, reported token totals, 
 For selectable-text PDFs, the notice reader loads a bundled parser on demand in a separate browser worker. It scans up to 30 pages, limits input to 4 MB, and terminates work after 15 seconds. The reader displays source excerpts and clears them when closed.
 
 Simultaneous requests for the same public FAQ, role and language share an instance-wide nonblocking lock. A second worker answers locally without spending a provider request. OS file locks release on exit. The answer cache remains in worker memory.
+
+Cloudflare's previous Llama 3.1 8B identifier redirects to its unavailable-model catalog. An explicitly pinned role drops Cloudflare from its order until an administrator re-enables the supported FP8 version. Its request and response format is documented in the [Cloudflare model reference](https://developers.cloudflare.com/workers-ai/models/llama-3.1-8b-instruct-fp8/). The verified Workers Free account requirement still applies.

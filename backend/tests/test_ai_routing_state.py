@@ -1,4 +1,5 @@
 from concurrent.futures import ProcessPoolExecutor
+import json
 import os
 
 import pytest
@@ -140,3 +141,16 @@ def test_inflight_faq_claim_prevents_duplicate_requests_across_workers(tmp_path,
             assert pool.submit(_request_fixture_faq, directory, 'what should i avoid sharing').result() == 'provider fixture'
         assert pool.submit(_request_fixture_faq, directory, 'what is posp').result() == 'provider fixture'
     assert state.snapshot()['attempts'] == {'groq': 2}
+
+
+def test_retired_cloudflare_pin_disables_only_that_role_until_reenabled():
+    state.set_order('client', ['cloudflare', 'groq'])
+    path = state._directory() / 'routing.json'
+    previous = json.loads(path.read_text())
+    previous['models'] = {'client': {'cloudflare': '@cf/meta/llama-3.1-8b-instruct'}}
+    path.write_text(json.dumps(previous))
+    assert state.snapshot()['orders']['client'] == ['groq']
+    with pytest.raises(ProviderError):
+        state.reserve('cloudflare', 'client', 25)
+    state.set_order('client', ['cloudflare'], {'cloudflare': '@cf/meta/llama-3.1-8b-instruct-fp8'})
+    assert state.reserve('cloudflare', 'client', 25)[0] == '@cf/meta/llama-3.1-8b-instruct-fp8'
