@@ -20,7 +20,11 @@ async function readPdf(file:File,signal:AbortSignal):Promise<string>{
       else resolve(text)
     }
     signal.addEventListener('abort',cancel,{once:true})
-    worker.onmessage=event=>finish(event.data.text,event.data.error)
+    worker.onmessage=({data})=>{
+      // PDF.js also emits a worker-ready message before extraction finishes.
+      if(typeof data?.text==='string')finish(data.text)
+      else if(typeof data?.error==='string')finish(undefined,data.error)
+    }
     worker.onerror=()=>finish(undefined,'This browser could not read the PDF. Try a text file.')
     worker.postMessage(bytes,[bytes])
   })
