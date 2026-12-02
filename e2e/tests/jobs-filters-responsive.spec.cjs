@@ -123,8 +123,17 @@ test('featured, deadline, empty-result, reset, and pagination controls work', as
 
   await page.locator('#job-deadline').selectOption('this_month')
   const todayMonth = dateFromToday(0).slice(0, 7)
-  const thisMonthCount = makeJobs().filter(job => job.deadline.slice(0, 7) === todayMonth).length
-  await expect(page.locator('.job-card')).toHaveCount(thisMonthCount)
+  const matching = makeJobs().filter(job => job.deadline.slice(0, 7) === todayMonth)
+  const cards = page.locator('.job-card')
+  await expect(cards).toHaveCount(Math.min(10, matching.length))
+  const filteredPages = [...await cards.allTextContents()]
+  if (matching.length > 10) {
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(cards).toHaveCount(matching.length - 10)
+    filteredPages.push(...await cards.allTextContents())
+    await page.getByRole('button', { name: 'Previous' }).click()
+  }
+  for (const job of matching) expect(filteredPages.some(card => card.includes(job.title))).toBe(true)
 
   await page.getByLabel('Search job notices').fill('no matching notice')
   await page.getByRole('button', { name: 'Search jobs' }).click()

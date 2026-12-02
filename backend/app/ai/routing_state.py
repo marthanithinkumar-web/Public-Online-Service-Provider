@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from time import time
 
 from .free_transport import KEYS, MODELS
 from .providers.errors import ProviderError
@@ -69,9 +70,13 @@ def _state(write=False):
                 raise ValueError('Invalid settings')
             if not isinstance(counts, dict) or not all(k in KEYS and type(v) is int and v >= 0 for k, v in counts.items()):
                 raise ValueError('Invalid counts')
+            for field in ('failures', 'tokens', 'reported', 'cooldown_until'):
+                values = data.setdefault(field, {})
+                if not isinstance(values, dict) or not all(k in KEYS and type(v) is int and v >= 0 for k, v in values.items()):
+                    raise ValueError('Invalid provider metrics')
             today = datetime.now(timezone.utc).date().isoformat()
             if data['day'] != today:
-                data.update(day=today, attempts={})
+                data.update(day=today, attempts={}, failures={}, tokens={}, reported={})
             yield data
             if write:
                 with tempfile.NamedTemporaryFile('w', dir=directory, delete=False, encoding='utf-8') as tmp:
@@ -97,7 +102,10 @@ def snapshot():
         return {'orders': {role: data['orders'].get(role, _defaults(role)) for role in ROLES},
                 'models': {role: _models(data, role) for role in ROLES},
                 'allowed_models': {name: list(dict.fromkeys(roles.values())) for name, roles in MODELS.items()},
-                'attempts': dict(data['attempts'])}
+                'attempts': dict(data['attempts']),
+                'failures': dict(data['failures']), 'tokens': dict(data['tokens']),
+                'reported': dict(data['reported']),
+                'cooling_down': {name: expiry > time() for name, expiry in data['cooldown_until'].items()}}
 
 
 def set_order(role, order, models=None):
@@ -115,8 +123,22 @@ def reserve(name, role, limit):
     with _state(write=True) as data:
         if name not in data['orders'].get(role, _defaults(role)):
             raise ProviderError('disabled', 'Provider is disabled for this role.')
+        if data['cooldown_until'].get(name, 0) > time():
+            raise ProviderError('rate_limited', 'Free-provider cooldown is active.')
         used = data['attempts'].get(name, 0)
         if used >= limit:
             raise ProviderError('rate_limited', 'The instance daily allowance is exhausted.')
         data['attempts'][name] = used + 1
-        return _models(data, role)[name]
+        return _models(data, role)[name], data['day']
+
+
+def record_outcome(name, reserved_day, tokens, failed):
+    with _state(write=True) as data:
+        if failed:
+            data['cooldown_until'][name] = int(time()) + 121
+        if reserved_day == data['day']:
+            if failed:
+                data['failures'][name] = data['failures'].get(name, 0) + 1
+            if type(tokens) is int and tokens >= 0:
+                data['tokens'][name] = data['tokens'].get(name, 0) + tokens
+                data['reported'][name] = data['reported'].get(name, 0) + 1

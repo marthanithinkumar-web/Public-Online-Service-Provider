@@ -371,11 +371,11 @@ The ₹0 constraint applies to client and admin AI, including diagnostics. Free 
 | Requirement | Status at this change |
 | --- | --- |
 | Existing provider interface, client consent, bounded retries, safe handoff and verified listing context | Previously shipped |
-| Built-in client knowledge and admin findings, local production spend guard | Implemented in this change; pending release verification |
+| Built-in client knowledge and admin findings, local production spend guard | Deployed and verified with the synthetic local-readiness checks |
 | Groq GPT-OSS 20B/120B, Gemini multimodal, Cloudflare Workers AI and strictly free OpenRouter adapters | Adapters and synthetic mock coverage implemented; account verification and live comparison pending |
-| Client/admin routing by task, language, latency and quotas; circuit recovery, caching, duplicate suppression, streaming and token accounting | Fixed public FAQ routing, bounded cache, cooldowns, duplicate suppression and per-process counts implemented; streaming and shared accounting pending |
+| Client/admin routing by task, language, latency and quotas; circuit recovery, caching, duplicate suppression, streaming and token accounting | Deployed public FAQ routing, streaming, caching, duplicate suppression and shared reservations. This update adds instance-wide health and consumption. Latency-based selection awaits verified measurements. |
 | English, Hindi and Telugu assistance, continuity, personalized eligibility, official evidence, documents and image support | Partial; multilingual fee labels and directory navigation available locally |
-| Admin provider controls, consumption, quotas, latency, failures, fallback history and cache metrics | Pending |
+| Admin provider controls, consumption, quotas, latency, failures, fallback history and cache metrics | Role priorities and allowlisted model controls shipped. Instance-wide health and usage added here. Event history and cache hits are worker-local. |
 | Provider benchmarks and production enablement | Pending; do not call external providers during verification without confirmed hard billing limits |
 | ZIP, WhatsApp, login, fees, verified filters and source sync, SEO, security, responsive UI and release work | Retain preceding queue and original acceptance criteria |
 
@@ -416,3 +416,13 @@ The existing signed-in support composer negotiates streamed answers for opted-in
 Client and admin model preferences are restricted to each provider's existing allowlist. Model and quota reservations are read together across workers. External latency and accuracy rankings remain blocked until an account is verified to reject billable requests. All earlier filter, source, reliability and support requirements remain in the queue.
 
 The customer thread permits one history refresh at a time. Starting a send cancels an older refresh so a stale history response cannot overwrite a completed streamed reply. PR #229 also contains obsolete routing defaults and snapshots; its polling change has been reconciled separately here.
+
+### Shared provider health and consumption
+
+Completed in code: same-instance provider cooldowns, daily failure counts, reported token totals and missing usage counts now cover all workers and all inference paths. A failed provider cannot spend another worker's allowance during cooldown. Cache hits and recent events remain worker-local. Cross-instance reporting and live latency and accuracy comparisons remain open. Verified hard-free provider accounts are required for live comparison; local POSP remains the production fallback. Preserve the non-AI work above.
+
+AI Operations offers per-language, per-role comparison of fixed ₹73 fee answers, including a built-in local baseline. Results show the model actually reserved and server elapsed time. Operator review and hard-free accounts are still required for external comparisons. No live external accuracy ranking is claimed.
+
+### Scholarship search and frontend security
+
+The scholarship directory and API preserve Hindi and Telugu query terms. The static feed revalidates its cached copy and recomputes source counts after excluding expired or nonmatching records. The router dependencies are updated to 7.18.5 for the December 1 production audit findings. Verify these changes with backend, browser, build and dependency checks. Live snapshot requests from the CLI received a managed challenge; production feed contents could not be verified through that client.

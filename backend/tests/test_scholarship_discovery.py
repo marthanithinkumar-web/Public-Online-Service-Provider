@@ -721,3 +721,9 @@ def test_nsp_expired_student_application_deadline_is_moved_to_closed_audit(tmp_p
     assert closed['application_status'] == 'closed'
     assert closed['closure_reason'] == 'deadline_passed'
     assert 'Student Application Open till : 31-08-2026' in closed['status_evidence']
+
+@pytest.mark.parametrize('word', ['छात्रवृत्ति', 'ఉపకార'])
+def test_scholarship_search_retains_indic_words(word):
+    from app.scholarships.catalog import _matches
+    assert _matches({'title': f'{word} Degree'}, f'{word}-degree')
+    assert not _matches({'title': 'Degree scholarship'}, word)

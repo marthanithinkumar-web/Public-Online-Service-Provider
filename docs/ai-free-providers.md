@@ -28,3 +28,5 @@ AI Operations supports per-role ordering and disabling on a running instance. An
 For client messages, Accept application/x-ndjson requests streaming only for opted-in exact public FAQ topics in local mode. The server selects a fixed prompt and never interpolates customer text. Clients discard partial text on reset and render the saved reply on done. Other messages retain the JSON response contract.
 
 AI Operations can select each role's model from the provider allowlist. Its selection is part of the instance-local routing settings. A model change cannot enable a provider or bypass the account verification gate.
+
+The shared instance file stores only aggregate attempts, reported token totals, failures and cooldown expiry. Missing usage includes requests that have not returned usage. Daily totals follow the UTC reservation day. A failure near midnight still opens the cooldown across midnight. The event list and cache-hit counter are worker-local. Replacing the instance resets its temporary state.

@@ -390,3 +390,40 @@ test('client support streams a public FAQ and keeps its saved answer', async ({p
   await expect(page.getByLabel(/Use POSP AI for this reply/)).not.toBeChecked()
   expect(posted).toBe(1)
 })
+
+test('admin can compare the local fee baseline with external accounts disabled', async ({page})=>{
+  await installSession(page,{isAdmin:true})
+  await page.route('**/api/**',route=>route.fulfill({json:{}}))
+  await page.route('**/api/admin/ai/overview',route=>route.fulfill({json:{ai:{free_routing:{
+    providers:{groq:{eligible:false,remaining_requests:25}},counts:{},events:[],
+    shared:{orders:{client:['groq'],admin:[]},attempts:{}}
+  }}}}))
+  await page.route('**/api/admin/ai/support-check',async route=>{
+    expect(route.request().postDataJSON()).toEqual({benchmark_provider:'builtin',role:'client',language:'Hindi'})
+    await route.fulfill({json:{provider:'builtin',role:'client',language:'Hindi',model:'posp-knowledge',elapsed_ms:2.5,answer:'सहायता शुल्क ₹73'}})
+  })
+  await page.goto('/admin/ai-operations')
+  await page.getByText('Compare fee answers',{exact:true}).click()
+  const group=page.getByRole('group',{name:'Fee check'})
+  await expect(group.getByRole('combobox',{name:/Provider/}).locator('option')).toHaveCount(1)
+  await group.getByRole('combobox',{name:/Answer language/}).selectOption('Hindi')
+  await group.getByRole('button',{name:'Run fee check'}).click()
+  await expect(page.getByText('सहायता शुल्क ₹73',{exact:true})).toBeVisible()
+  await expect(page.getByText(/client · Hindi · 2.5 ms/)).toBeVisible()
+})
+
+test('scholarship search keeps Telugu terms and handles mixed-language punctuation',async({page})=>{
+  const date=new Date().toISOString()
+  const row={status:'active',source_type:'official',source_name:'Example source',source_url:'https://scholarships.gov.in/',
+    provider:'Example',status_evidence:'Applications are open',application_status:'open',source_checked_at:date}
+  const items=[{...row,slug:'telugu',id:'1',title:'ఉపకార Degree'},{...row,slug:'other',id:'2',title:'Other Degree'}]
+  const feed={items,count:2}
+  await page.route('**/data/scholarships.json',route=>route.fulfill({json:feed}))
+  await page.route('**/api/scholarships/**',route=>route.fulfill({json:feed}))
+  await page.goto('/scholarships')
+  const search=page.getByPlaceholder('Search scholarship, provider, course, state or category')
+  await search.fill('ఉపకార-degree')
+  await expect(page.getByText('1 active scholarship',{exact:true})).toBeVisible()
+  await search.fill('छात्रवृत्ति')
+  await expect(page.getByText('No active scholarship matches',{exact:true})).toBeVisible()
+})

@@ -56,13 +56,15 @@ def _reserved_attempt(name, role):
         _roll_day()
         if _cooldown.get(name, 0) > monotonic() or _counts[name] >= _DAILY_LIMIT:
             raise ProviderError('rate_limited', 'Free-provider request budget or cooldown is active.')
-        adapter.reserved_model = routing_state.reserve(name, role, _DAILY_LIMIT)
+        adapter.reserved_model, shared_day = routing_state.reserve(name, role, _DAILY_LIMIT)
         _counts[name] += 1
         reserved_day = _day
     start = monotonic()
+    failed = False
     try:
         yield adapter
     except Exception as exc:
+        failed = True
         with _lock:
             _counts[name + '_failures'] += 1
             _cooldown[name] = monotonic() + 120
@@ -71,6 +73,11 @@ def _reserved_attempt(name, role):
             raise
         raise ProviderError('unavailable', 'Free provider is unavailable.') from None
     finally:
+        try:
+            routing_state.record_outcome(name, shared_day, adapter.reported_tokens, failed)
+        except ProviderError:
+            # The reservation remains spent even when telemetry cannot be saved.
+            pass
         with _lock:
             _roll_day()
             if _day == reserved_day:
@@ -97,10 +104,19 @@ def stream_benchmark(role, language):
         yield from adapter.stream_fixture(role, language)
 
 
-def benchmark_reply(name, role, language):
+def benchmark_result(name, role, language):
     if name not in KEYS or role not in ('client', 'admin') or language not in ('English', 'Hindi', 'Telugu'):
         raise ProviderError('disabled', 'Unknown evaluation configuration.')
-    return _request(name, role, f'Explain in {language} that the fixture assistance fee is 73 INR.')
+    prompt = f'Explain in {language} that the fixture assistance fee is 73 INR.'
+    with _reserved_attempt(name, role) as adapter:
+        answer = adapter.synthetic_reply(role, prompt)
+        if not isinstance(answer, str) or not answer.strip():
+            raise ValueError('Empty provider response')
+        return answer, adapter.reserved_model
+
+
+def benchmark_reply(name, role, language):
+    return benchmark_result(name, role, language)[0]
 
 
 def faq_topic(question):
@@ -186,7 +202,9 @@ def routing_status():
         return {'shared': shared, 'scope': 'current process, UTC day', 'counts': dict(_counts), 'events': list(_events),
                 'providers': {name: {'eligible': FreeTransport(name).eligible(),
                                      'remaining_requests': max(0, _DAILY_LIMIT - shared['attempts'].get(name, 0)) if shared else 0,
-                                     'failures': _counts[name + '_failures'],
-                                     'reported_tokens': _counts[name + '_tokens'],
-                                     'attempts_without_usage': _counts[name + '_missing_usage'],
-                                     'cooling_down': _cooldown.get(name, 0) > monotonic()} for name in _ORDER}}
+                                     'failures': shared['failures'].get(name, 0) if shared else _counts[name + '_failures'],
+                                     'reported_tokens': shared['tokens'].get(name, 0) if shared else _counts[name + '_tokens'],
+                                     'attempts_without_usage': (shared['attempts'].get(name, 0) - shared['reported'].get(name, 0)
+                                                                if shared else _counts[name + '_missing_usage']),
+                                     'cooling_down': (_cooldown.get(name, 0) > monotonic() or
+                                                      bool(shared and shared['cooling_down'].get(name)))} for name in _ORDER}}

@@ -1,3 +1,4 @@
+import unicodedata
 import json
 import re
 from datetime import date, datetime, time, timedelta, timezone
@@ -116,13 +117,14 @@ def _active(item, today=None, now=None):
 
 
 def _matches(item, query):
-    tokens = [token for token in re.sub(r'[^a-z0-9]+', ' ', (query or '').lower()).split() if token]
+    normalized = unicodedata.normalize('NFC', query or '').lower()
+    tokens = ''.join(ch if unicodedata.category(ch)[0] in 'LMN' else ' ' for ch in normalized).split()
     if not tokens:
         return True
     haystack = ' '.join(str(item.get(key) or '') for key in (
         'title', 'provider', 'source_name', 'source_type', 'region', 'education_level', 'category', 'eligibility', 'academic_year'
     )).lower()
-    return all(token in haystack for token in tokens)
+    return all(token in unicodedata.normalize('NFC', haystack) for token in tokens)
 
 
 def load_catalog(query='', today=None, now=None):

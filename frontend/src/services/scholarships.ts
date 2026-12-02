@@ -76,19 +76,22 @@ function compareScholarships(a:Scholarship,b:Scholarship){
   const bDeadline=Date.parse(b.deadline||'')||Number.MAX_SAFE_INTEGER
   return aDeadline-bDeadline
 }
+export function scholarshipSearchTokens(query:string){
+  return query.normalize('NFC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)||[]
+}
+export function matchesScholarship(item:Scholarship,tokens:readonly string[]){
+  const hay=[item.title,item.provider,item.source_name,item.source_type,item.region,item.education_level,item.category,item.eligibility,item.academic_year].join(' ').normalize('NFC').toLowerCase()
+  return tokens.every(token=>hay.includes(token))
+}
 function filter(data:ScholarshipFeed,q=''){
-  const tokens=q.toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ').filter(Boolean)
-  const items: Scholarship[]=(data.items||[]).filter(isActive).map((item): Scholarship => scholarshipDeadlineState(item)==='deadline_today'&&item.application_status==='open'?{...item,application_status:'deadline_today'}:item).filter(item=>{
-    if(!tokens.length)return true
-    const hay=[item.title,item.provider,item.source_name,item.source_type,item.region,item.education_level,item.category,item.eligibility,item.academic_year].join(' ').toLowerCase()
-    return tokens.every(token=>hay.includes(token))
-  }).sort(compareScholarships)
+  const tokens=scholarshipSearchTokens(q)
+  const items: Scholarship[]=(data.items||[]).filter(isActive).map((item): Scholarship => scholarshipDeadlineState(item)==='deadline_today'&&item.application_status==='open'?{...item,application_status:'deadline_today'}:item).filter(item=>matchesScholarship(item,tokens)).sort(compareScholarships)
   const verifiedOpenCount=items.filter(item=>item.application_status==='open').length
   const deadlineTodayCount=items.filter(item=>item.application_status==='deadline_today').length
-  return {...data,items,count:items.length,verified_open_count:verifiedOpenCount,deadline_today_count:deadlineTodayCount}
+  return {...data,items,count:items.length,official_count:items.length,private_count:0,verified_open_count:verifiedOpenCount,deadline_today_count:deadlineTodayCount}
 }
 async function snapshot(){
-  const response=await fetch('/data/scholarships.json',{cache:'force-cache',headers:{Accept:'application/json'}})
+  const response=await fetch('/data/scholarships.json',{cache:'no-cache',headers:{Accept:'application/json'}})
   if(!response.ok)throw new Error('Scholarship feed unavailable')
   return await response.json() as ScholarshipFeed
 }
