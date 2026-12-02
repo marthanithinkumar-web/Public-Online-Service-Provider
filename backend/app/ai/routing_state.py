@@ -1,6 +1,7 @@
 """Instance-local AI settings and daily reservations shared by server workers."""
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -141,6 +142,38 @@ def reserve(name, role, limit):
             raise ProviderError('rate_limited', 'The instance daily allowance is exhausted.')
         data['attempts'][name] = used + 1
         return _models(data, role)[name], data['day']
+
+
+def _try_faq_lock(role, topic, language):
+    # Only the fixed FAQ identifiers reach this helper. Never persist question text.
+    identity = sha256(f'{role}/{topic}/{language}'.encode()).hexdigest()
+    lock = (_directory() / f'faq-{identity}.lock').open('a+b')
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BaseException:
+        lock.close()
+        raise
+    return lock
+
+
+@contextmanager
+def claim_faq(role, topic, language):
+    try:
+        lock = _try_faq_lock(role, topic, language)
+    except OSError:
+        # Another worker has claimed this FAQ, or shared state is unavailable.
+        yield False
+        return
+    try:
+        yield True
+    finally:
+        lock.close()
 
 
 def record_cache_hit():

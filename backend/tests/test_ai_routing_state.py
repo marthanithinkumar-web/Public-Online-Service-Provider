@@ -115,3 +115,28 @@ def test_history_keeps_latest_32_outcomes():
     for elapsed in range(34):
         state.record_outcome('groq', '2001-01-01', None, False, latency_ms=elapsed)
     assert [event['latency_ms'] for event in state.snapshot()['events']] == list(range(2, 34))
+
+
+def _request_fixture_faq(directory, question):
+    from unittest.mock import patch
+    from app.ai import free_router as router
+    os.environ['POSP_AI_STATE_DIR'] = directory
+    with patch.object(router.FreeTransport, 'eligible', return_value=True), \
+            patch.object(router.FreeTransport, 'synthetic_reply', return_value='provider fixture'):
+        return router.public_faq(question, 'client')
+
+
+def test_inflight_faq_claim_prevents_duplicate_requests_across_workers(tmp_path, monkeypatch):
+    from app.ai import free_router as router
+    directory = str(tmp_path / 'claims')
+    monkeypatch.setenv('POSP_AI_STATE_DIR', directory)
+    monkeypatch.setenv('POSP_CLIENT_AI_PRIORITY', 'groq')
+    with ProcessPoolExecutor(max_workers=1) as pool:
+        with state.claim_faq('client', 'help', 'English') as claimed:
+            assert claimed
+            duplicate = pool.submit(_request_fixture_faq, directory, 'what is posp').result()
+            assert duplicate == router._LOCAL['help', 'English']
+            assert state.snapshot()['attempts'] == {}
+            assert pool.submit(_request_fixture_faq, directory, 'what should i avoid sharing').result() == 'provider fixture'
+        assert pool.submit(_request_fixture_faq, directory, 'what is posp').result() == 'provider fixture'
+    assert state.snapshot()['attempts'] == {'groq': 2}

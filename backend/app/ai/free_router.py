@@ -158,33 +158,41 @@ def _faq_events(key, role, streaming):
                 pass
         yield {'answer': immediate}
         return
-    prompt = f'{_TOPICS[key[0]]} Reply in {key[1]}, in one sentence.'
     try:
-        for name in order:
-            try:
-                if streaming and name == 'groq':
-                    pieces = []
-                    with _reserved_attempt(name, role) as adapter:
-                        for piece in adapter.stream_prompt(role, prompt):
-                            pieces.append(piece)
-                            yield {'text': piece}
-                        result = ''.join(pieces)
-                        if not result.strip():
-                            raise ValueError('Empty provider response')
-                else:
-                    result = _request(name, role, prompt)
-            except ProviderError:
-                if streaming:
-                    yield {'reset': True}
-                continue
-            with _lock:
-                _cache[cache_key] = (monotonic() + 300, result)
-            yield {'answer': result}
-            return
-        yield {'answer': local}
+        with routing_state.claim_faq(role, *key) as claimed:
+            if claimed:
+                yield from _provider_faq_events(key, role, streaming, order, cache_key)
+            else:
+                yield {'answer': local}
     finally:
         with _lock:
             _inflight.discard(cache_key)
+
+
+def _provider_faq_events(key, role, streaming, order, cache_key):
+    prompt = f'{_TOPICS[key[0]]} Reply in {key[1]}, in one sentence.'
+    for name in order:
+        try:
+            if streaming and name == 'groq':
+                pieces = []
+                with _reserved_attempt(name, role) as adapter:
+                    for piece in adapter.stream_prompt(role, prompt):
+                        pieces.append(piece)
+                        yield {'text': piece}
+                    result = ''.join(pieces)
+                    if not result.strip():
+                        raise ValueError('Empty provider response')
+            else:
+                result = _request(name, role, prompt)
+        except ProviderError:
+            if streaming:
+                yield {'reset': True}
+            continue
+        with _lock:
+            _cache[cache_key] = (monotonic() + 300, result)
+        yield {'answer': result}
+        return
+    yield {'answer': _LOCAL[key]}
 
 
 def public_faq(question, role):

@@ -434,3 +434,5 @@ The customer notice reader extracts selectable text from public PDFs in a browse
 ### Shared FAQ diagnostics and provider revocation
 
 The dashboard now aggregates daily cache hits and the last 32 provider outcomes across workers on one instance. A provider losing eligibility invalidates its FAQ cache route. Worker-process tests cover the dashboard, bounded history and cached replies after revocation. Cross-instance reporting and real provider quality and latency verification remain open. External comparisons require provider accounts that reject all billable requests. The official job refresh on December 2 published five jobs with seven successful, nine degraded and four failed sources. Source recovery, scholarship coverage and earlier non-AI items remain active.
+
+Simultaneous requests for the same public FAQ, role and language share an instance-wide nonblocking lock. A second worker answers locally without spending a provider request. OS file locks release on exit. The answer cache remains in worker memory.

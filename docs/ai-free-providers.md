@@ -32,3 +32,5 @@ AI Operations can select each role's model from the provider allowlist. Its sele
 The shared instance file stores only aggregate attempts, reported token totals, failures and cooldown expiry. Missing usage includes requests that have not returned usage. Daily totals follow the UTC reservation day. A failure near midnight still opens the cooldown across midnight. Events contain only the provider, outcome and successful request duration. Cache hits are counted by UTC day. Replacing the instance resets its temporary state.
 
 For selectable-text PDFs, the notice reader loads a bundled parser on demand in a separate browser worker. It scans up to 30 pages, limits input to 4 MB, and terminates work after 15 seconds. The reader displays source excerpts and clears them when closed.
+
+Simultaneous requests for the same public FAQ, role and language share an instance-wide nonblocking lock. A second worker answers locally without spending a provider request. OS file locks release on exit. The answer cache remains in worker memory.
