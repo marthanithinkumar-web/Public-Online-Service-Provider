@@ -182,7 +182,16 @@ def claim_faq(role, topic, language):
     try:
         yield True
     finally:
-        lock.close()
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+        finally:
+            lock.close()
 
 
 def record_cache_hit():
