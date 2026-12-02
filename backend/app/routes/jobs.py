@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import unicodedata
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, jsonify, request
@@ -165,6 +166,7 @@ def _matches_search(item, tokens):
         source.get('name'),
         source.get('key'),
     )).lower()
+    searchable = unicodedata.normalize('NFC', searchable)
     return all(token in searchable for token in tokens)
 
 
@@ -172,11 +174,9 @@ def _matches_search(item, tokens):
 def list_jobs():
     term = (request.args.get('q') or '').strip()[:120]
     aliases = {'govt': 'government', 'railways': 'railway'}
-    tokens = list(dict.fromkeys(
-        aliases.get(token, token)
-        for token in re.sub(r'[^a-z0-9]+', ' ', term.lower()).split()
-        if token
-    ))
+    normalized = unicodedata.normalize('NFC', term.lower())
+    words = ''.join(ch if unicodedata.category(ch)[0] in 'LMN' else ' ' for ch in normalized).split()
+    tokens = list(dict.fromkeys(aliases.get(word, word) for word in words))
     job_type = (request.args.get('type') or '').strip().lower()
     featured = (request.args.get('featured') or '').strip().lower()
     location = (request.args.get('location') or '').strip()[:120].lower()

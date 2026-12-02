@@ -1,6 +1,6 @@
 # Public Online Service Provider — Active Work Queue
 
-Last updated: 2026-08-31
+Last updated: 2026-12-02
 
 ## Completed production checkpoint
 
@@ -430,3 +430,15 @@ The scholarship directory and API preserve Hindi and Telugu query terms. The sta
 ### Local PDF notices
 
 The customer notice reader extracts selectable text from public PDFs in a browser worker with size, page, output and time limits. Closing the reader or selecting another file terminates the previous PDF worker. Scanned and locked PDFs require an alternate input. Tests use a generated one-page notice and a malformed file. No upload, production database lookup or provider inference is part of PDF reading.
+
+### Shared FAQ diagnostics and provider revocation
+
+The dashboard now aggregates daily cache hits and the last 32 provider outcomes across workers on one instance. A provider losing eligibility invalidates its FAQ cache route. Worker-process tests cover the dashboard, bounded history and cached replies after revocation. Cross-instance reporting and real provider quality and latency verification remain open. External comparisons require provider accounts that reject all billable requests. The official job refresh on December 2 published five jobs with seven successful, nine degraded and four failed sources. Source recovery, scholarship coverage and earlier non-AI items remain active.
+
+Simultaneous requests for the same public FAQ, role and language share an instance-wide nonblocking lock. A second worker answers locally without spending a provider request. OS file locks release on exit. The answer cache remains in worker memory.
+
+Job search now preserves Hindi and Telugu letters and combining marks in the public API and browser snapshot. Mixed English and regional-language terms must all match. API and browser fixtures cover positive and empty results.
+
+December 2 provider catalog review found that Cloudflare flags the former Llama model as unavailable. The adapter uses the listed FP8 version. Previously pinned roles require explicit re-enrollment. The OpenRouter public catalog returned zero prompt and completion prices for the allowlisted model. Neither check establishes account-level billing enforcement or measured answer quality.
+
+A browser regression exposed a race where submitting a location could clear a qualification just entered. Each draft now follows only its own URL value. Applying another filter preserves legacy state and education parameters as canonical location and qualification filters.

@@ -15,7 +15,7 @@ from .providers.gemini import GeminiProvider
 
 MODELS = {
     'groq': {'client': 'openai/gpt-oss-20b', 'admin': 'openai/gpt-oss-120b'},
-    'cloudflare': dict.fromkeys(('client', 'admin'), '@cf/meta/llama-3.1-8b-instruct'),
+    'cloudflare': dict.fromkeys(('client', 'admin'), '@cf/meta/llama-3.1-8b-instruct-fp8'),
     'openrouter': dict.fromkeys(('client', 'admin'), 'google/gemma-4-26b-a4b-it:free'),
     'gemini': dict.fromkeys(('client', 'admin'), 'gemini-3.5-flash-lite'),
 }

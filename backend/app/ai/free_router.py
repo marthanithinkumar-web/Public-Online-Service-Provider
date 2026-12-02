@@ -61,8 +61,10 @@ def _reserved_attempt(name, role):
         reserved_day = _day
     start = monotonic()
     failed = False
+    latency_ms = None
     try:
         yield adapter
+        latency_ms = round((monotonic() - start) * 1000)
     except Exception as exc:
         failed = True
         with _lock:
@@ -74,7 +76,7 @@ def _reserved_attempt(name, role):
         raise ProviderError('unavailable', 'Free provider is unavailable.') from None
     finally:
         try:
-            routing_state.record_outcome(name, shared_day, adapter.reported_tokens, failed)
+            routing_state.record_outcome(name, shared_day, adapter.reported_tokens, failed, latency_ms)
         except ProviderError:
             # The reservation remains spent even when telemetry cannot be saved.
             pass
@@ -86,7 +88,7 @@ def _reserved_attempt(name, role):
                 else:
                     _counts[name + '_tokens'] += adapter.reported_tokens
     with _lock:
-        _events.append({'provider': name, 'result': 'ok', 'latency_ms': round((monotonic() - start) * 1000)})
+        _events.append({'provider': name, 'result': 'ok', 'latency_ms': latency_ms})
 
 
 def _request(name, role, prompt):
@@ -125,12 +127,13 @@ def faq_topic(question):
 
 def _faq_events(key, role, streaming):
     local = _LOCAL[key]
-    if not any(FreeTransport(name).eligible() for name in _ORDER):
+    eligible = {name for name in _ORDER if FreeTransport(name).eligible()}
+    if not eligible:
         yield {'answer': local}
         return
     try:
         config = routing_state.snapshot()
-        order = config['orders'][role]
+        order = [name for name in config['orders'][role] if name in eligible]
         models = tuple(config['models'][role][name] for name in order)
     except ProviderError:
         order, models = [], ()
@@ -138,7 +141,8 @@ def _faq_events(key, role, streaming):
     with _lock:
         _roll_day()
         cached = _cache.get(cache_key)
-        if cached and cached[0] > monotonic():
+        cache_hit = bool(cached and cached[0] > monotonic())
+        if cache_hit:
             _counts['cache_hits'] += 1
             immediate = cached[1]
         elif not order or cache_key in _inflight:
@@ -147,35 +151,48 @@ def _faq_events(key, role, streaming):
             immediate = None
             _inflight.add(cache_key)
     if immediate is not None:
+        if cache_hit:
+            try:
+                routing_state.record_cache_hit()
+            except ProviderError:
+                pass
         yield {'answer': immediate}
         return
-    prompt = f'{_TOPICS[key[0]]} Reply in {key[1]}, in one sentence.'
     try:
-        for name in order:
-            try:
-                if streaming and name == 'groq':
-                    pieces = []
-                    with _reserved_attempt(name, role) as adapter:
-                        for piece in adapter.stream_prompt(role, prompt):
-                            pieces.append(piece)
-                            yield {'text': piece}
-                        result = ''.join(pieces)
-                        if not result.strip():
-                            raise ValueError('Empty provider response')
-                else:
-                    result = _request(name, role, prompt)
-            except ProviderError:
-                if streaming:
-                    yield {'reset': True}
-                continue
-            with _lock:
-                _cache[cache_key] = (monotonic() + 300, result)
-            yield {'answer': result}
-            return
-        yield {'answer': local}
+        with routing_state.claim_faq(role, *key) as claimed:
+            if claimed:
+                yield from _provider_faq_events(key, role, streaming, order, cache_key)
+            else:
+                yield {'answer': local}
     finally:
         with _lock:
             _inflight.discard(cache_key)
+
+
+def _provider_faq_events(key, role, streaming, order, cache_key):
+    prompt = f'{_TOPICS[key[0]]} Reply in {key[1]}, in one sentence.'
+    for name in order:
+        try:
+            if streaming and name == 'groq':
+                pieces = []
+                with _reserved_attempt(name, role) as adapter:
+                    for piece in adapter.stream_prompt(role, prompt):
+                        pieces.append(piece)
+                        yield {'text': piece}
+                    result = ''.join(pieces)
+                    if not result.strip():
+                        raise ValueError('Empty provider response')
+            else:
+                result = _request(name, role, prompt)
+        except ProviderError:
+            if streaming:
+                yield {'reset': True}
+            continue
+        with _lock:
+            _cache[cache_key] = (monotonic() + 300, result)
+        yield {'answer': result}
+        return
+    yield {'answer': _LOCAL[key]}
 
 
 def public_faq(question, role):
@@ -199,7 +216,11 @@ def routing_status():
         shared = None
     with _lock:
         _roll_day()
-        return {'shared': shared, 'scope': 'current process, UTC day', 'counts': dict(_counts), 'events': list(_events),
+        counts = dict(_counts)
+        if shared:
+            counts['cache_hits'] = shared['cache_hits']
+        return {'shared': shared, 'scope': 'current process, UTC day', 'counts': counts,
+                'events': shared['events'] if shared else list(_events),
                 'providers': {name: {'eligible': FreeTransport(name).eligible(),
                                      'remaining_requests': max(0, _DAILY_LIMIT - shared['attempts'].get(name, 0)) if shared else 0,
                                      'failures': shared['failures'].get(name, 0) if shared else _counts[name + '_failures'],

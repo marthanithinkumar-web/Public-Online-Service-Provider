@@ -41,10 +41,10 @@ function makeJobs() {
   })
 }
 
-async function openJobs(page) {
+async function openJobs(page, items = makeJobs()) {
   await page.route('**/data/jobs.json', route => route.fulfill({
     contentType: 'application/json',
-    body: JSON.stringify({ items: makeJobs(), sources: [] }),
+    body: JSON.stringify({ items, sources: [] }),
   }))
   await page.route('**/api/jobs/**', route => route.fulfill({
     contentType: 'application/json',
@@ -160,4 +160,23 @@ test('job directory displays a filtered API page before using the snapshot', asy
   await page.goto('/jobs?type=private')
   await expect(page.locator('.job-card')).toHaveCount(1)
   await expect(page.locator('.job-card')).toContainText(item.title)
+})
+
+
+test('job search preserves Telugu and Hindi terms in the public snapshot', async ({ page }) => {
+  const jobs = makeJobs()
+  jobs[0].title = 'తెలంగాణ Engineering'
+  jobs[1].title = 'भर्ती'
+  await openJobs(page, jobs)
+  const search = page.getByLabel('Search job notices')
+  const submit = page.getByRole('button', { name: 'Search jobs' })
+  for (const [query, title] of [['తెలంగాణ-engineering', jobs[0].title], ['भर्ती', jobs[1].title]]) {
+    await search.fill(query)
+    await submit.click()
+    await expect(page.locator('.job-card')).toHaveCount(1)
+    await expect(page.locator('.job-card')).toContainText(title)
+  }
+  await search.fill('ఉద్యోగం')
+  await submit.click()
+  await expect(page.locator('.job-card')).toHaveCount(0)
 })

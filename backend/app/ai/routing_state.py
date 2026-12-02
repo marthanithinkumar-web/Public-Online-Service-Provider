@@ -1,6 +1,7 @@
 """Instance-local AI settings and daily reservations shared by server workers."""
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -64,19 +65,39 @@ def _state(write=False):
             orders = data['orders']
             counts = data['attempts']
             models = data.get('models', {})
-            if not isinstance(models, dict) or not all(role in ROLES and _valid_models(value) for role, value in models.items()):
-                raise ValueError('Invalid models')
             if not isinstance(orders, dict) or not all(role in ROLES and _valid_order(order) for role, order in orders.items()):
                 raise ValueError('Invalid settings')
+            if not isinstance(models, dict):
+                raise ValueError('Invalid models')
+            for role, selection in models.items():
+                if role not in ROLES or not isinstance(selection, dict):
+                    raise ValueError('Invalid models')
+                if selection.get('cloudflare') == '@cf/meta/llama-3.1-8b-instruct':
+                    # An explicit retired pin requires the operator to re-enable this provider.
+                    del selection['cloudflare']
+                    orders[role] = [name for name in orders.get(role, _defaults(role)) if name != 'cloudflare']
+                if not _valid_models(selection):
+                    raise ValueError('Invalid models')
             if not isinstance(counts, dict) or not all(k in KEYS and type(v) is int and v >= 0 for k, v in counts.items()):
                 raise ValueError('Invalid counts')
             for field in ('failures', 'tokens', 'reported', 'cooldown_until'):
                 values = data.setdefault(field, {})
                 if not isinstance(values, dict) or not all(k in KEYS and type(v) is int and v >= 0 for k, v in values.items()):
                     raise ValueError('Invalid provider metrics')
+            events = data.setdefault('events', [])
+            if not isinstance(events, list) or len(events) > 32:
+                raise ValueError('Invalid provider history')
+            for event in events:
+                if (not isinstance(event, dict) or event.get('provider') not in KEYS
+                        or event.get('result') not in ('ok', 'fallback')
+                        or set(event) - {'provider', 'result', 'latency_ms'}
+                        or type(event.get('latency_ms', 0)) is not int or event.get('latency_ms', 0) < 0):
+                    raise ValueError('Invalid provider event')
+            if type(data.setdefault('cache_hits', 0)) is not int or data['cache_hits'] < 0:
+                raise ValueError('Invalid cache hit count')
             today = datetime.now(timezone.utc).date().isoformat()
             if data['day'] != today:
-                data.update(day=today, attempts={}, failures={}, tokens={}, reported={})
+                data.update(day=today, attempts={}, failures={}, tokens={}, reported={}, cache_hits=0)
             yield data
             if write:
                 with tempfile.NamedTemporaryFile('w', dir=directory, delete=False, encoding='utf-8') as tmp:
@@ -104,7 +125,7 @@ def snapshot():
                 'allowed_models': {name: list(dict.fromkeys(roles.values())) for name, roles in MODELS.items()},
                 'attempts': dict(data['attempts']),
                 'failures': dict(data['failures']), 'tokens': dict(data['tokens']),
-                'reported': dict(data['reported']),
+                'reported': dict(data['reported']), 'cache_hits': data['cache_hits'], 'events': list(data['events']),
                 'cooling_down': {name: expiry > time() for name, expiry in data['cooldown_until'].items()}}
 
 
@@ -132,10 +153,61 @@ def reserve(name, role, limit):
         return _models(data, role)[name], data['day']
 
 
-def record_outcome(name, reserved_day, tokens, failed):
+def _try_faq_lock(role, topic, language):
+    # Only the fixed FAQ identifiers reach this helper. Never persist question text.
+    identity = sha256(f'{role}/{topic}/{language}'.encode()).hexdigest()
+    lock = (_directory() / f'faq-{identity}.lock').open('a+b')
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BaseException:
+        lock.close()
+        raise
+    return lock
+
+
+@contextmanager
+def claim_faq(role, topic, language):
+    try:
+        lock = _try_faq_lock(role, topic, language)
+    except OSError:
+        # Another worker has claimed this FAQ, or shared state is unavailable.
+        yield False
+        return
+    try:
+        yield True
+    finally:
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+        finally:
+            lock.close()
+
+
+def record_cache_hit():
+    with _state(write=True) as data:
+        data['cache_hits'] += 1
+
+
+def record_outcome(name, reserved_day, tokens, failed, latency_ms=None):
     with _state(write=True) as data:
         if failed:
             data['cooldown_until'][name] = int(time()) + 121
+        if failed or latency_ms is not None:
+            event = {'provider': name, 'result': 'fallback' if failed else 'ok'}
+            if not failed:
+                event['latency_ms'] = latency_ms
+            data['events'] = (data['events'] + [event])[-32:]
         if reserved_day == data['day']:
             if failed:
                 data['failures'][name] = data['failures'].get(name, 0) + 1

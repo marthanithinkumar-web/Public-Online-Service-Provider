@@ -125,7 +125,7 @@ function isVerifiedPublicJob(job:JobNotification){
 function filterSnapshot(data:JobFeedData,params:Record<string,string|number|boolean>){
   const term=String(params.q||'').trim().slice(0,120).toLowerCase()
   const aliases:Record<string,string>={govt:'government',railways:'railway'}
-  const tokens=Array.from(new Set(term.replace(/[^a-z0-9]+/g,' ').split(' ').filter(Boolean).map(token=>aliases[token]||token)))
+  const tokens=Array.from(new Set((term.normalize('NFC').match(/[\p{L}\p{M}\p{N}]+/gu)||[]).map(token=>Object.prototype.hasOwnProperty.call(aliases,token)?aliases[token]:token)))
   const requestedType=String(params.type||'').trim().toLowerCase()
   const type=['government','private'].includes(requestedType)?requestedType:''
   const featured=['1','true','yes'].includes(String(params.featured||'').toLowerCase())
@@ -152,7 +152,7 @@ function filterSnapshot(data:JobFeedData,params:Record<string,string|number|bool
     if(deadline==='this_month'&&job.deadline?.slice(0,7)!==today.slice(0,7))return false
     if(!tokens.length)return true
     const searchable=[job.title,job.organization,job.qualification,job.location,job.source?.name,job.source?.key]
-      .map(value=>String(value||'').toLowerCase()).join(' ')
+      .map(value=>String(value||'').toLowerCase().normalize('NFC')).join(' ')
     return tokens.every(token=>searchable.includes(token))
   }).sort((a,b)=>compareJobs(a,b,sort))
   const total=matching.length

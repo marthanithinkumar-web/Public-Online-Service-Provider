@@ -28,11 +28,9 @@ export default function Jobs(){
   const locationFilter=params.get('location')||params.get('state')||''
   const qualificationFilter=params.get('qualification')||params.get('education')||''
 
-  useEffect(()=>{
-    setQuery(submitted)
-    setLocation(locationFilter)
-    setQualification(qualificationFilter)
-  },[submitted,locationFilter,qualificationFilter])
+  useEffect(()=>setQuery(submitted),[submitted])
+  useEffect(()=>setLocation(locationFilter),[locationFilter])
+  useEffect(()=>setQualification(qualificationFilter),[qualificationFilter])
 
   useEffect(()=>{
     let active=true
@@ -59,6 +57,8 @@ export default function Jobs(){
 
   const updateFilters=(updates:Record<string,string>)=>{
     const next=new URLSearchParams(params)
+    if(locationFilter)next.set('location',locationFilter)
+    if(qualificationFilter)next.set('qualification',qualificationFilter)
     for(const [key,value] of Object.entries(updates)){
       if(value)next.set(key,value)
       else next.delete(key)

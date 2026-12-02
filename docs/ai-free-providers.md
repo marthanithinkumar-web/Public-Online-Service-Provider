@@ -13,11 +13,11 @@ The optional server settings POSP_GROQ_FREE_ONLY_VERIFIED, POSP_GEMINI_FREE_ONLY
 
 A public GET to /api/admin/ai/local-readiness checks synthetic local fee answers and reports whether the local provider is selected. It performs no authentication lookup, database query or external inference. All dashboard and benchmark operations require admin access.
 
-Client and admin public FAQ routing sends only fixed prompts; personal messages never become provider input in this path. Set POSP_CLIENT_AI_PRIORITY and POSP_ADMIN_AI_PRIORITY to comma-separated provider names. Current-process counters reset daily UTC, requests are capped at 25 per provider per worker, and failures open a two-minute cooldown. These local bounds cannot verify account-wide free quotas. Streaming, multimodal support and account-wide administration remain in WORK_QUEUE.md.
+Client and admin public FAQ routing sends only fixed prompts; personal messages never become provider input in this path. Set POSP_CLIENT_AI_PRIORITY and POSP_ADMIN_AI_PRIORITY to comma-separated provider names. All workers on an instance share a daily UTC limit of 25 attempts per provider and a two-minute failure cooldown. These local bounds cannot verify account-wide free quotas. Streaming, multimodal support and account-wide administration remain in WORK_QUEUE.md.
 
-Admin benchmarks consume the same process allowance as FAQ requests. Refresh AI Operations to see remaining attempts, failures and the last 32 outcomes across providers. A cache hit consumes no provider request. The allowance resets at midnight UTC or process restart.
+Admin benchmarks share the FAQ allowance. AI Operations shows daily cache hits and the last 32 completed or failed attempts across workers. Cached FAQ replies expire after five minutes and are keyed by eligible providers, role and model selection. A hit uses no provider request.
 
-The process reports only total tokens returned by the provider. Failed requests and responses without valid usage metadata are counted separately as attempts without usage data. Usage is attributed to the UTC day the request started.
+The dashboard reports only total tokens returned by the provider. Failed requests and responses without valid usage metadata are counted separately as attempts without usage data. Usage is attributed to the UTC day the request started.
 
 The support notice reader uses browser file APIs and the browser's optional native text detector for PNGs. It sends no files or excerpts to POSP or its AI adapters. Text matching extracts original lines, without verifying the issuer, interpreting legal eligibility or confirming deadlines.
 
@@ -29,6 +29,10 @@ For client messages, Accept application/x-ndjson requests streaming only for opt
 
 AI Operations can select each role's model from the provider allowlist. Its selection is part of the instance-local routing settings. A model change cannot enable a provider or bypass the account verification gate.
 
-The shared instance file stores only aggregate attempts, reported token totals, failures and cooldown expiry. Missing usage includes requests that have not returned usage. Daily totals follow the UTC reservation day. A failure near midnight still opens the cooldown across midnight. The event list and cache-hit counter are worker-local. Replacing the instance resets its temporary state.
+The shared instance file stores only aggregate attempts, reported token totals, failures and cooldown expiry. Missing usage includes requests that have not returned usage. Daily totals follow the UTC reservation day. A failure near midnight still opens the cooldown across midnight. Events contain only the provider, outcome and successful request duration. Cache hits are counted by UTC day. Replacing the instance resets its temporary state.
 
 For selectable-text PDFs, the notice reader loads a bundled parser on demand in a separate browser worker. It scans up to 30 pages, limits input to 4 MB, and terminates work after 15 seconds. The reader displays source excerpts and clears them when closed.
+
+Simultaneous requests for the same public FAQ, role and language share an instance-wide nonblocking lock. A second worker answers locally without spending a provider request. OS file locks release on exit. The answer cache remains in worker memory.
+
+Cloudflare's previous Llama 3.1 8B identifier redirects to its unavailable-model catalog. An explicitly pinned role drops Cloudflare from its order until an administrator re-enables the supported FP8 version. Its request and response format is documented in the [Cloudflare model reference](https://developers.cloudflare.com/workers-ai/models/llama-3.1-8b-instruct-fp8/). The verified Workers Free account requirement still applies.
