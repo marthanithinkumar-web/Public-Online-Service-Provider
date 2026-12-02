@@ -91,3 +91,27 @@ def test_previous_day_outcome_cannot_inflate_today_totals():
     snapshot = state.snapshot()
     assert snapshot['cooling_down']['groq']
     assert snapshot['tokens'] == snapshot['failures'] == snapshot['reported'] == {}
+
+
+def _record_worker_activity(directory):
+    os.environ['POSP_AI_STATE_DIR'] = directory
+    _, day = state.reserve('groq', 'client', 25)
+    state.record_outcome('groq', day, 8, False, latency_ms=17)
+    state.record_cache_hit()
+
+
+def test_admin_sees_another_workers_cache_hits_and_recent_attempts(tmp_path, monkeypatch):
+    from app.ai import free_router as router
+    directory = str(tmp_path / 'activity')
+    monkeypatch.setenv('POSP_AI_STATE_DIR', directory)
+    with ProcessPoolExecutor(max_workers=1) as pool:
+        pool.submit(_record_worker_activity, directory).result()
+    status = router.routing_status()
+    assert status['counts']['cache_hits'] == 1
+    assert status['events'] == [{'provider': 'groq', 'result': 'ok', 'latency_ms': 17}]
+
+
+def test_history_keeps_latest_32_outcomes():
+    for elapsed in range(34):
+        state.record_outcome('groq', '2001-01-01', None, False, latency_ms=elapsed)
+    assert [event['latency_ms'] for event in state.snapshot()['events']] == list(range(2, 34))

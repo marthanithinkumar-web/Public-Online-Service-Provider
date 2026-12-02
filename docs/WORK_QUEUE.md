@@ -1,6 +1,6 @@
 # Public Online Service Provider — Active Work Queue
 
-Last updated: 2026-08-31
+Last updated: 2026-12-02
 
 ## Completed production checkpoint
 
@@ -430,3 +430,7 @@ The scholarship directory and API preserve Hindi and Telugu query terms. The sta
 ### Local PDF notices
 
 The customer notice reader extracts selectable text from public PDFs in a browser worker with size, page, output and time limits. Closing the reader or selecting another file terminates the previous PDF worker. Scanned and locked PDFs require an alternate input. Tests use a generated one-page notice and a malformed file. No upload, production database lookup or provider inference is part of PDF reading.
+
+### Shared FAQ diagnostics and provider revocation
+
+The dashboard now aggregates daily cache hits and the last 32 provider outcomes across workers on one instance. A provider losing eligibility invalidates its FAQ cache route. Worker-process tests cover the dashboard, bounded history and cached replies after revocation. Cross-instance reporting and real provider quality and latency verification remain open. External comparisons require provider accounts that reject all billable requests. The official job refresh on December 2 published five jobs with seven successful, nine degraded and four failed sources. Source recovery, scholarship coverage and earlier non-AI items remain active.

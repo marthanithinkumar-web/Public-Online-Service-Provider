@@ -49,7 +49,7 @@ export default function AiOperations(){
   const sourceHealth=overview?.scholarships?.source_health||[]
   return <section className="admin-section">
     {overview?.ai?.free_routing && <section className="admin-card"><h3>Free AI routing</h3>
-      <p>{overview.ai.free_routing.shared?'Requests, reported tokens and failures cover all workers on this instance today (UTC).':'Shared state is unavailable. External requests are paused and counts show this worker.'} Cache hits and recent attempts cover this worker.</p>
+      <p>{overview.ai.free_routing.shared?'Daily requests, reported tokens, failures and cache hits cover all workers on this instance (UTC). Recent attempts show the last 32 provider outcomes across workers.':'Shared state is unavailable. External requests are paused and counts show this worker.'}</p>
       {overview.ai.free_routing.shared?.orders && <details><summary>Edit provider routing</summary>
         <p>Changes apply to this running instance. A deployment restores the configured priorities. Only verified free accounts can receive requests.</p>
         {(['client','admin'] as const).map(role=><ProviderOrder key={JSON.stringify([role,overview.ai.free_routing.shared.orders[role],overview.ai.free_routing.shared.models?.[role]])}

@@ -74,9 +74,20 @@ def _state(write=False):
                 values = data.setdefault(field, {})
                 if not isinstance(values, dict) or not all(k in KEYS and type(v) is int and v >= 0 for k, v in values.items()):
                     raise ValueError('Invalid provider metrics')
+            events = data.setdefault('events', [])
+            if not isinstance(events, list) or len(events) > 32:
+                raise ValueError('Invalid provider history')
+            for event in events:
+                if (not isinstance(event, dict) or event.get('provider') not in KEYS
+                        or event.get('result') not in ('ok', 'fallback')
+                        or set(event) - {'provider', 'result', 'latency_ms'}
+                        or type(event.get('latency_ms', 0)) is not int or event.get('latency_ms', 0) < 0):
+                    raise ValueError('Invalid provider event')
+            if type(data.setdefault('cache_hits', 0)) is not int or data['cache_hits'] < 0:
+                raise ValueError('Invalid cache hit count')
             today = datetime.now(timezone.utc).date().isoformat()
             if data['day'] != today:
-                data.update(day=today, attempts={}, failures={}, tokens={}, reported={})
+                data.update(day=today, attempts={}, failures={}, tokens={}, reported={}, cache_hits=0)
             yield data
             if write:
                 with tempfile.NamedTemporaryFile('w', dir=directory, delete=False, encoding='utf-8') as tmp:
@@ -104,7 +115,7 @@ def snapshot():
                 'allowed_models': {name: list(dict.fromkeys(roles.values())) for name, roles in MODELS.items()},
                 'attempts': dict(data['attempts']),
                 'failures': dict(data['failures']), 'tokens': dict(data['tokens']),
-                'reported': dict(data['reported']),
+                'reported': dict(data['reported']), 'cache_hits': data['cache_hits'], 'events': list(data['events']),
                 'cooling_down': {name: expiry > time() for name, expiry in data['cooldown_until'].items()}}
 
 
@@ -132,10 +143,20 @@ def reserve(name, role, limit):
         return _models(data, role)[name], data['day']
 
 
-def record_outcome(name, reserved_day, tokens, failed):
+def record_cache_hit():
+    with _state(write=True) as data:
+        data['cache_hits'] += 1
+
+
+def record_outcome(name, reserved_day, tokens, failed, latency_ms=None):
     with _state(write=True) as data:
         if failed:
             data['cooldown_until'][name] = int(time()) + 121
+        if failed or latency_ms is not None:
+            event = {'provider': name, 'result': 'fallback' if failed else 'ok'}
+            if not failed:
+                event['latency_ms'] = latency_ms
+            data['events'] = (data['events'] + [event])[-32:]
         if reserved_day == data['day']:
             if failed:
                 data['failures'][name] = data['failures'].get(name, 0) + 1

@@ -119,3 +119,10 @@ def test_local_comparison_uses_only_catalog_fixture(client, monkeypatch, languag
     data = response.get_json()
     assert data['model'] == 'posp-knowledge' and data['elapsed_ms'] >= 0
     assert label in data['answer'] and '₹73' in data['answer']
+
+
+def test_revoked_provider_answer_is_not_reused_from_cache(provider, monkeypatch):
+    assert router.public_faq('what is posp', 'client') == 'Fixture answer'
+    monkeypatch.setattr(router.FreeTransport, 'eligible', lambda self: self.name == 'gemini')
+    assert router.public_faq('what is posp', 'client') == router._LOCAL['help', 'English']
+    assert len(provider) == 1
