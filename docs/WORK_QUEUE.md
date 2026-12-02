@@ -426,3 +426,7 @@ AI Operations offers per-language, per-role comparison of fixed ₹73 fee answer
 ### Scholarship search and frontend security
 
 The scholarship directory and API preserve Hindi and Telugu query terms. The static feed revalidates its cached copy and recomputes source counts after excluding expired or nonmatching records. The router dependencies are updated to 7.18.5 for the December 1 production audit findings. Verify these changes with backend, browser, build and dependency checks. Live snapshot requests from the CLI received a managed challenge; production feed contents could not be verified through that client.
+
+### Local PDF notices
+
+The customer notice reader extracts selectable text from public PDFs in a browser worker with size, page, output and time limits. Closing the reader or selecting another file terminates the previous PDF worker. Scanned and locked PDFs require an alternate input. Tests use a generated one-page notice and a malformed file. No upload, production database lookup or provider inference is part of PDF reading.
