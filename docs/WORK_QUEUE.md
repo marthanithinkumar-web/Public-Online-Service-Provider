@@ -440,3 +440,5 @@ Simultaneous requests for the same public FAQ, role and language share an instan
 Job search now preserves Hindi and Telugu letters and combining marks in the public API and browser snapshot. Mixed English and regional-language terms must all match. API and browser fixtures cover positive and empty results.
 
 December 2 provider catalog review found that Cloudflare flags the former Llama model as unavailable. The adapter uses the listed FP8 version. Previously pinned roles require explicit re-enrollment. The OpenRouter public catalog returned zero prompt and completion prices for the allowlisted model. Neither check establishes account-level billing enforcement or measured answer quality.
+
+A browser regression exposed a race where submitting a location could clear a qualification just entered. Each draft now follows only its own URL value. Applying another filter preserves legacy state and education parameters as canonical location and qualification filters.
