@@ -179,3 +179,25 @@ def test_multilingual_faq_aliases_still_require_the_whole_public_question():
     assert router.faq_topic('  पीओएसपी   क्या है？ ') == ('help', 'Hindi')
     assert router.faq_topic(' POSP అంటే ఏంటి!') == ('help', 'Telugu')
     assert router.faq_topic('पीओएसपी क्या है मेरा खाता') is None
+
+
+@pytest.mark.parametrize(('question', 'expected'), [('POSP क्या है?', 'आवेदन'), ('POSP అంటే ఏమిటి?', 'దరఖాస్తు')])
+def test_wrong_script_faq_fails_over_and_caches_only_accepted_answer(provider, monkeypatch, question, expected):
+    calls = []
+    def reply(adapter, role, prompt):
+        calls.append(adapter.name)
+        return 'POSP helps with applications.' if adapter.name == 'groq' else expected
+    monkeypatch.setenv('POSP_CLIENT_AI_PRIORITY', 'groq,gemini')
+    monkeypatch.setattr(router.FreeTransport, 'synthetic_reply', reply)
+    assert router.public_faq(question, 'client') == expected
+    assert router.public_faq(question, 'client') == expected
+    assert calls == ['groq', 'gemini']
+
+
+def test_telugu_stream_withholds_wrong_script_and_preserves_valid_prefix(provider, monkeypatch):
+    topic = ('help', 'Telugu')
+    monkeypatch.setattr(router.FreeTransport, 'stream_prompt', lambda *args: iter(['POSP ', '123']))
+    assert list(router.stream_client_faq(topic)) == [{'answer': router._LOCAL[topic]}]
+    monkeypatch.setattr(router.FreeTransport, 'stream_prompt', lambda *args: iter(['POSP ', 'సహాయం', '.']))
+    events = list(router.stream_client_faq(topic))
+    assert events == [{'text': 'POSP సహాయం'}, {'text': '.'}, {'answer': 'POSP సహాయం.'}]

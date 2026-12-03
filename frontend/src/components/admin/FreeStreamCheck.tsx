@@ -1,10 +1,18 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {streamAiBenchmark} from '../../services/admin'
 
-export default function FreeStreamCheck({eligible}:{eligible:boolean}){
+type StreamRouting = {
+  providers: {groq?: {eligible:boolean;cooling_down:boolean;remaining_requests:number}}
+  shared?: {orders:Record<string,string[]>}|null
+}
+
+export default function FreeStreamCheck({routing}:{routing:StreamRouting}){
   const [provider,setProvider]=useState('builtin')
-  const selected=eligible?provider:'builtin'
   const [role,setRole]=useState('admin')
+  const groq=routing.providers.groq
+  const eligible=groq?.eligible && !groq.cooling_down && groq.remaining_requests>0 &&
+    routing.shared?.orders[role]?.includes('groq')
+  const selected=eligible?provider:'builtin'
   const [language,setLanguage]=useState('English')
   const [output,setOutput]=useState('')
   const [status,setStatus]=useState('')
@@ -34,7 +42,7 @@ export default function FreeStreamCheck({eligible}:{eligible:boolean}){
       <option value="builtin">POSP local</option><option value="groq" disabled={!eligible}>Groq</option>
     </select></label>
     <p>{selected==='builtin'?'Checks delivery of a local ₹73 fee answer.':'Uses one request from the verified free Groq allowance.'}</p>
-    <label>Model role <select aria-label="Model role" value={role} disabled={busy} onChange={e=>setRole(e.target.value)}>
+    <label>Model role <select aria-label="Model role" value={role} disabled={busy} onChange={e=>{setRole(e.target.value);setProvider('builtin')}}>
       <option value="client">Client configuration</option><option value="admin">Admin configuration</option>
     </select></label>{' '}
     <label>Language <select aria-label="Language" value={language} disabled={busy} onChange={e=>setLanguage(e.target.value)}>
