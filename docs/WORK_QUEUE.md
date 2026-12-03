@@ -460,3 +460,5 @@ For fixed Hindi and Telugu FAQs, provider replies must contain a letter in the r
 AI Operations enables the Groq streaming check only for roles whose current routing order includes it and whose provider is eligible, outside cooldown and has remaining requests. Changing roles returns the test to POSP local. The December 3 official job refresh following PR #288 passed. Earlier source recovery and other non-AI requirements remain in the queue.
 
 Scholarship discovery now accepts the first successfully filtered feed. Invalid HTTP 200 payloads cannot mask a valid response from the other source. The static request has the same five-second deadline as the API. A valid empty items array still represents an empty feed.
+
+The production scholarship check compares Beedi and PM YASASVI listings and student-application deadlines with fresh NSP scheme evidence. The previous November 30 deadline and blanket Beedi exclusion became stale. The check also verifies the public Beedi search against currently open official schemes. Source fetch failures must remain visible.
