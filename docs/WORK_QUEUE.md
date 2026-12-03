@@ -468,3 +468,7 @@ The production scholarship check compares Beedi and PM YASASVI listings and stud
 The browser and SEO build share the public job evidence checks used for snapshot listings. Require explicit open application status, official verification, successful source checks, fresh item and source timestamps, HTTPS links, a title and a slug. The browser suppresses duplicate slugs and revalidates the job snapshot on the next request after one minute. Concurrent consumers share an in-flight request. A matching detail snapshot no longer issues a redundant API request. Preserve the existing deadline, AI and other queue requirements.
 
 The general public release smoke now compares Beedi scholarship search results with full active catalog records. The separate NSP smoke continues to compare official open and closed schemes and their deadlines. The former blanket empty-result assertion contradicted current official post-matric applications.
+
+### Service directory cache and fee freshness
+
+A scholarship fee refresh preserves the timestamp of the catalog response. Once the 15-minute catalog window expires, the next fetch checks for changed services. Catalogs without a scholarship service skip the fee request. A successful live catalog can be cached even when the optional fee lookup is unavailable. The browser regression checks fee updates, cache expiry and retrieval of the new directory listing. Live provider qualification and the earlier outstanding product requirements remain open.
