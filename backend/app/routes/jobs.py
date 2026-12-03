@@ -161,6 +161,7 @@ def _matches_search(item, tokens):
     searchable = ' '.join(str(value or '') for value in (
         item.get('title'),
         item.get('organization'),
+        item.get('job_type'),
         item.get('qualification'),
         item.get('location'),
         source.get('name'),

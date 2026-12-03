@@ -254,3 +254,12 @@ def test_multilingual_job_search(client, tmp_path, monkeypatch, query, expected)
     response = client.get('/api/jobs/', query_string={'q': query})
     assert response.status_code == 200
     assert [item['slug'] for item in response.get_json()['items']] == expected
+
+
+def test_govt_alias_searches_job_type_with_other_terms(client, tmp_path, monkeypatch):
+    _write_snapshot(monkeypatch, tmp_path, [
+        _job('public-engineer'), _job('private-engineer', job_type='private'),
+        _job('public-clerk', qualification='Commerce'),
+    ])
+    response = client.get('/api/jobs/', query_string={'q': 'govt engineering'})
+    assert [item['slug'] for item in response.get_json()['items']] == ['public-engineer']

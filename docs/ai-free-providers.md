@@ -36,3 +36,9 @@ For selectable-text PDFs, the notice reader loads a bundled parser on demand in 
 Simultaneous requests for the same public FAQ, role and language share an instance-wide nonblocking lock. A second worker answers locally without spending a provider request. OS file locks release on exit. The answer cache remains in worker memory.
 
 Cloudflare's previous Llama 3.1 8B identifier redirects to its unavailable-model catalog. An explicitly pinned role drops Cloudflare from its order until an administrator re-enables the supported FP8 version. Its request and response format is documented in the [Cloudflare model reference](https://developers.cloudflare.com/workers-ai/models/llama-3.1-8b-instruct-fp8/). The verified Workers Free account requirement still applies.
+
+### Reporting across Render instances
+
+Export application log messages containing `POSP_AI_USAGE_V1 ` across the API service instances for the period of interest. Use plain message lines or JSON lines with a string `message` field. Run `python scripts/report_ai_usage.py export.jsonl`. The report also accepts standard input. Emission defaults on when Render sets `RENDER=true`; `POSP_AI_USAGE_LOGS=false` disables it.
+
+The report groups observed provider attempts by UTC reservation day, provider and role. A random per-attempt identifier pairs the reservation with its completion and deduplicates overlapping exports. Reported token totals cover only completions with usage metadata. For mean successful response time divide elapsed_ms_sum by timed_completions. Cache hits are separate. A missing completion can indicate interrupted logging or an export that ends during a request. Counts depend on log retention and export coverage. No customer ID, customer text, response, credential or persistent user identifier is included. Quota enforcement remains instance-local and requires verified provider-side hard denial of billable usage.

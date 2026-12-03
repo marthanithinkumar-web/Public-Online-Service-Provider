@@ -126,3 +126,35 @@ def test_revoked_provider_answer_is_not_reused_from_cache(provider, monkeypatch)
     monkeypatch.setattr(router.FreeTransport, 'eligible', lambda self: self.name == 'gemini')
     assert router.public_faq('what is posp', 'client') == router._LOCAL['help', 'English']
     assert len(provider) == 1
+
+
+def test_fleet_report_combines_anonymous_logs_without_double_counting(provider, monkeypatch, capsys):
+    import json
+    from pathlib import Path
+    import runpy
+    from app.ai import usage_events
+
+    monkeypatch.setenv('POSP_AI_USAGE_LOGS', 'true')
+    question = 'what is posp'
+    assert router.public_faq(question, 'client') == 'Fixture answer'
+    assert router.public_faq(question, 'client') == 'Fixture answer'
+    first_worker = capsys.readouterr().out.splitlines()
+    assert len(first_worker) == 3
+    assert all(question not in line and 'Fixture answer' not in line for line in first_worker)
+    day = json.loads(first_worker[0].split(' ', 1)[1])['day']
+    # Simulate an interrupted worker, a failed response, and a missing completion.
+    usage_events.reservation('groq', 'admin', day)
+    failed = usage_events.reservation('groq', 'admin', day)
+    usage_events.completion(failed, 'groq', 'admin', day, 'failed', None, None)
+    stopped = usage_events.reservation('groq', 'admin', day)
+    usage_events.completion(stopped, 'groq', 'admin', day, 'interrupted', None, None)
+    second_worker = capsys.readouterr().out.splitlines()
+    report = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts' / 'report_ai_usage.py'))
+    lines = list(reversed(second_worker)) + [json.dumps({'message': line}) for line in first_worker]
+    output = report['summarize'](lines + lines + ['unrelated log', 'POSP_AI_USAGE_V1 {bad'])
+    admin, client = output['providers']
+    assert admin['attempts_observed'] == 3
+    assert admin['failed'] == admin['interrupted'] == admin['no_completion_observed'] == 1
+    assert client['ok'] == client['attempts_observed'] == client['timed_completions'] == 1
+    assert client['reported_tokens'] == 12 and client['usage_reports'] == 1
+    assert output['cache_hits'] == [{'day': day, 'role': 'client', 'hits': 1}]

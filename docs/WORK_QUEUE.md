@@ -1,6 +1,6 @@
 # Public Online Service Provider — Active Work Queue
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## Completed production checkpoint
 
@@ -442,3 +442,9 @@ Job search now preserves Hindi and Telugu letters and combining marks in the pub
 December 2 provider catalog review found that Cloudflare flags the former Llama model as unavailable. The adapter uses the listed FP8 version. Previously pinned roles require explicit re-enrollment. The OpenRouter public catalog returned zero prompt and completion prices for the allowlisted model. Neither check establishes account-level billing enforcement or measured answer quality.
 
 A browser regression exposed a race where submitting a location could clear a qualification just entered. Each draft now follows only its own URL value. Applying another filter preserves legacy state and education parameters as canonical location and qualification filters.
+
+### December 3 — Cross-instance AI usage and job search
+
+Implemented cross-instance reporting from existing Render application logs. The offline report groups anonymous attempts, outcomes, token reports, completion times and cache hits, including duplicate or out-of-order log delivery. Validate with isolated fixtures. Live external provider quality, latency and failover remain blocked by the absence of verified hard-free accounts. Keep local support available. The report measures observed traffic and does not enforce an account-wide budget.
+
+Government and private job types are now searchable alongside title, location and qualification. The existing govt alias can match a government listing even when its title omits that word. API and snapshot browser regressions cover combined searches. Official-source recovery and the earlier non-AI queue remain active.
