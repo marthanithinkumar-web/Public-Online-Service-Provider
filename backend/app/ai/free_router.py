@@ -4,6 +4,7 @@ from collections import Counter, deque
 from datetime import datetime, timezone
 from threading import Lock
 from time import monotonic
+from unicodedata import normalize
 
 from . import routing_state, usage_events
 from .free_transport import FreeTransport, KEYS
@@ -27,6 +28,10 @@ _QUESTIONS = {
     'posp అంటే ఏమిటి': ('help', 'Telugu'),
     'मुझे चैट में क्या साझा नहीं करना चाहिए': ('privacy', 'Hindi'),
     'చాట్‌లో ఏమి పంచుకోకూడదు': ('privacy', 'Telugu'),
+    'पीओएसपी क्या है': ('help', 'Hindi'), 'पीओएसपी क्या करता है': ('help', 'Hindi'),
+    'పీఓఎస్పీ అంటే ఏమిటి': ('help', 'Telugu'), 'posp అంటే ఏంటి': ('help', 'Telugu'),
+    'चैट में क्या साझा नहीं करना चाहिए': ('privacy', 'Hindi'),
+    'చాట్ లో ఏమి పంచుకోకూడదు': ('privacy', 'Telugu'),
     'what should i avoid sharing': ('privacy', 'English'),
 }
 _LOCAL = {
@@ -125,7 +130,8 @@ def benchmark_reply(name, role, language):
 
 
 def faq_topic(question):
-    return _QUESTIONS.get(question.strip().rstrip('?.।').casefold())
+    normalized = normalize('NFC', question).casefold().rstrip().rstrip('?.।!？').strip()
+    return _QUESTIONS.get(' '.join(normalized.split()))
 
 
 def _faq_events(key, role, streaming):

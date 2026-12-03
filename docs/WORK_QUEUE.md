@@ -448,3 +448,7 @@ A browser regression exposed a race where submitting a location could clear a qu
 Implemented cross-instance reporting from existing Render application logs. The offline report groups anonymous attempts, outcomes, token reports, completion times and cache hits, including duplicate or out-of-order log delivery. Validate with isolated fixtures. Live external provider quality, latency and failover remain blocked by the absence of verified hard-free accounts. Keep local support available. The report measures observed traffic and does not enforce an account-wide budget.
 
 Government and private job types are now searchable alongside title, location and qualification. The existing govt alias can match a government listing even when its title omits that word. API and snapshot browser regressions cover combined searches. Official-source recovery and the earlier non-AI queue remain active.
+
+### Local multilingual streaming diagnostics
+
+AI Operations defaults to a local fee example in English, Hindi or Telugu. It sends the complete local answer through the streaming response protocol. Groq remains subject to its hard-free account gate. Existing API callers omitting the provider retain their Groq diagnostic. Fixed FAQ routing now recognizes additional Hindi and Telugu spellings and normalizes punctuation and whitespace while still requiring a whole-question match. Live external rankings and provider failover verification await verified accounts. Earlier non-AI tasks remain in this register.

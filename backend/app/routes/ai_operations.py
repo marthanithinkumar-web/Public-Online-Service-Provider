@@ -355,6 +355,13 @@ Latest client message (may contain typos, missing words, or scrambled phrasing):
         return None, True, 'AI produced an empty client answer.'
     return answer, handoff, None
 
+def _local_fee_example(language):
+    context = {'relevant_services': [{'name': 'Example', 'application_fee_inr': 73}]}
+    questions = {'English': 'Example fee?', 'Hindi': 'Example शुल्क?', 'Telugu': 'Example ఫీజు?'}
+    answer, _, _ = support_answer(context, questions[language])
+    return answer
+
+
 @bp.post('/support-check')
 def support_check():
     if not _require_admin():
@@ -385,9 +392,7 @@ def support_check():
         start = perf_counter()
         try:
             if provider == 'builtin':
-                context = {'relevant_services': [{'name': 'Example', 'application_fee_inr': 73}]}
-                questions = {'English': 'Example fee?', 'Hindi': 'Example शुल्क?', 'Telugu': 'Example ఫీజు?'}
-                answer, _, _ = support_answer(context, questions[language])
+                answer = _local_fee_example(language)
                 model = 'posp-knowledge'
             else:
                 answer, model = benchmark_result(provider, role, language)
@@ -428,15 +433,19 @@ def stream_support_check():
     if not _require_admin():
         return jsonify({'error': 'Unauthorized'}), 401
     payload = request.get_json(silent=True)
-    if not isinstance(payload, dict) or set(payload) - {'role', 'language'}:
+    if not isinstance(payload, dict) or set(payload) - {'role', 'language', 'provider'}:
         return jsonify({'error': 'Unknown evaluation configuration.'}), 400
+    provider = payload.get('provider', 'groq')
+    if provider not in ('builtin', 'groq'):
+        return jsonify({'error': 'Unknown streaming provider.'}), 400
     role, language = payload.get('role', 'admin'), payload.get('language', 'English')
     if role not in ('client', 'admin') or language not in ('English', 'Hindi', 'Telugu'):
         return jsonify({'error': 'Unknown evaluation configuration.'}), 400
 
     def events():
         try:
-            for piece in stream_benchmark(role, language):
+            pieces = (_local_fee_example(language),) if provider == 'builtin' else stream_benchmark(role, language)
+            for piece in pieces:
                 yield json.dumps({'text': piece}) + '\n'
             yield '{"done":true}\n'
         except ProviderError as exc:

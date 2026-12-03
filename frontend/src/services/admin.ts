@@ -67,10 +67,10 @@ export async function fetchWhatsAppOrderMessages(orderId:number){ return (await 
 export async function sendWhatsAppAdminReply(payload:{order_id?:number,user_id?:number,message:string}){ return (await api.post('/whatsapp/admin/reply',payload,{headers:authHeader()})).data }
 export async function sendWhatsAppDocumentEvent(orderId:number,event:string){ return (await api.post(`/whatsapp/admin/orders/${orderId}/document-event`,{event},{headers:authHeader()})).data }
 
-export async function streamAiBenchmark(role:string,language:string,onText:(text:string)=>void,signal:AbortSignal){
+export async function streamAiBenchmark(role:string,language:string,onText:(text:string)=>void,signal:AbortSignal,provider='groq'){
   const response=await fetch(`${apiBase}/admin/ai/support-check/stream`, {
     method:'POST', headers:{...authHeader(),'Content-Type':'application/json'},
-    body:JSON.stringify({role,language}), signal,
+    body:JSON.stringify({role,language,provider}), signal,
   })
   if(!response.ok || !response.body) throw new Error('Streaming check unavailable.')
   const reader=response.body.getReader()

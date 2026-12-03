@@ -158,3 +158,24 @@ def test_fleet_report_combines_anonymous_logs_without_double_counting(provider, 
     assert client['ok'] == client['attempts_observed'] == client['timed_completions'] == 1
     assert client['reported_tokens'] == 12 and client['usage_reports'] == 1
     assert output['cache_hits'] == [{'day': day, 'role': 'client', 'hits': 1}]
+
+
+@pytest.mark.parametrize(('language', 'label'), [('Hindi', 'शुल्क'), ('Telugu', 'రుసుము'), ('English', 'assistance fee')])
+def test_local_stream_matches_local_fee_benchmark(client, monkeypatch, language, label):
+    import json
+    from app.routes import ai_operations
+    monkeypatch.setattr(ai_operations, '_require_admin', lambda: True)
+    def forbidden(*args):
+        pytest.fail('External inference attempted during local benchmark')
+    monkeypatch.setattr(router, 'stream_benchmark', forbidden)
+    payload = {'provider': 'builtin', 'language': language}
+    response = client.post('/api/admin/ai/support-check/stream', json=payload)
+    events = [json.loads(line) for line in response.data.splitlines()]
+    assert events[-1] == {'done': True}
+    assert label in events[0]['text'] and '₹73' in events[0]['text']
+
+
+def test_multilingual_faq_aliases_still_require_the_whole_public_question():
+    assert router.faq_topic('  पीओएसपी   क्या है？ ') == ('help', 'Hindi')
+    assert router.faq_topic(' POSP అంటే ఏంటి!') == ('help', 'Telugu')
+    assert router.faq_topic('पीओएसपी क्या है मेरा खाता') is None

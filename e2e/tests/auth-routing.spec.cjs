@@ -325,13 +325,14 @@ test('admin streaming check displays complete output and discards incomplete rep
     ai:{free_routing:{providers:{groq:{eligible:true}},counts:{},events:[]}},
   }}))
   let complete = true
+  let provider = 'builtin'
   await page.route('**/api/admin/ai/support-check/stream', async route => {
-    expect(route.request().postDataJSON()).toEqual({role:'client',language:'Telugu'})
+    expect(route.request().postDataJSON()).toEqual({role:'client',language:'Telugu',provider})
     const body = complete ? '{"text":"₹"}\n{"text":"73"}\n{"done":true}\n' : '{"text":"partial"}\n'
     await route.fulfill({contentType:'application/x-ndjson',body})
   })
   await page.goto('/admin/ai-operations')
-  await page.getByText('Test Groq streaming',{exact:true}).click()
+  await page.getByText('Test answer streaming',{exact:true}).click()
   await page.getByLabel('Model role').selectOption('client')
   await page.getByLabel('Language',{exact:true}).selectOption('Telugu')
   const run = page.getByRole('button',{name:'Run streaming check'})
@@ -339,6 +340,8 @@ test('admin streaming check displays complete output and discards incomplete rep
   await expect(page.getByText('Stream complete.',{exact:true})).toBeVisible()
   await expect(page.getByText('₹73',{exact:true})).toBeVisible()
   complete = false
+  provider = 'groq'
+  await page.getByLabel('Streaming provider').selectOption(provider)
   await run.click()
   await expect(page.getByText('The stream ended early.',{exact:true})).toBeVisible()
   await expect(page.getByText('partial',{exact:true})).toHaveCount(0)
