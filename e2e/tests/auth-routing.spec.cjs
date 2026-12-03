@@ -462,3 +462,23 @@ test('notice reader extracts selectable PDF text locally and handles an invalid 
   await expect(page.getByLabel('Your message')).toHaveValue('')
   expect(requests).toEqual([])
 })
+
+
+test('malformed public scholarship snapshot cannot hide a valid API listing',async({page})=>{
+  let releaseApi
+  const waiting = new Promise(resolve=>{ releaseApi=resolve })
+  await page.route('**/data/scholarships.json',route=>route.fulfill({json:{error:'feed unavailable'}}))
+  await page.route('**/api/scholarships/**',async route=>{
+    await waiting
+    await route.fulfill({json:{items:[{slug:'fixture',id:'1',title:'Verified fixture award',
+      status:'active',source_type:'official',provider:'Example',source_name:'Example',
+      source_url:'https://scholarships.gov.in/',status_evidence:'Applications are open',
+      application_status:'open',source_checked_at:new Date().toISOString()}],count:1}})
+  })
+  const snapshotFinished=page.waitForEvent('requestfinished',req=>req.url().endsWith('/data/scholarships.json'))
+  try{
+    await page.goto('/scholarships')
+    await snapshotFinished
+  }finally{releaseApi()}
+  await expect(page.getByText('Verified fixture award',{exact:true}).first()).toBeVisible()
+})

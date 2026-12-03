@@ -458,3 +458,5 @@ AI Operations defaults to a local fee example in English, Hindi or Telugu. It se
 For fixed Hindi and Telugu FAQs, provider replies must contain a letter in the requested script before being displayed or cached. A script mismatch advances to the next eligible provider, then the built-in answer. Valid streamed prefixes are preserved. Script presence is a narrow check; live multilingual accuracy and speed still require accounts verified to reject billable usage.
 
 AI Operations enables the Groq streaming check only for roles whose current routing order includes it and whose provider is eligible, outside cooldown and has remaining requests. Changing roles returns the test to POSP local. The December 3 official job refresh following PR #288 passed. Earlier source recovery and other non-AI requirements remain in the queue.
+
+Scholarship discovery now accepts the first successfully filtered feed. Invalid HTTP 200 payloads cannot mask a valid response from the other source. The static request has the same five-second deadline as the API. A valid empty items array still represents an empty feed.

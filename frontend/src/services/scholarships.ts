@@ -90,15 +90,23 @@ function filter(data:ScholarshipFeed,q=''){
   const deadlineTodayCount=items.filter(item=>item.application_status==='deadline_today').length
   return {...data,items,count:items.length,official_count:items.length,private_count:0,verified_open_count:verifiedOpenCount,deadline_today_count:deadlineTodayCount}
 }
-async function snapshot(){
-  const response=await fetch('/data/scholarships.json',{cache:'no-cache',headers:{Accept:'application/json'}})
-  if(!response.ok)throw new Error('Scholarship feed unavailable')
-  return await response.json() as ScholarshipFeed
+function filteredFeed(data:ScholarshipFeed,q:string){
+  if(!Array.isArray(data?.items))throw new Error('Invalid scholarship feed')
+  return filter(data,q)
+}
+
+async function snapshot(q:string){
+  const controller=new AbortController()
+  const timer=window.setTimeout(()=>controller.abort(),5000)
+  try{
+    const response=await fetch('/data/scholarships.json',{cache:'no-cache',headers:{Accept:'application/json'},signal:controller.signal})
+    if(!response.ok)throw new Error('Scholarship feed unavailable')
+    return filteredFeed(await response.json(),q)
+  }finally{window.clearTimeout(timer)}
 }
 export async function fetchScholarships(q=''){
-  const apiRequest=api.get('/scholarships/',{params:q?{q}:{}}).then(response=>response.data as ScholarshipFeed)
-  try{return filter(await Promise.any([snapshot(),apiRequest]),q)}
-  catch{return filter(await apiRequest,q)}
+  const apiRequest=api.get('/scholarships/',{params:q?{q}:{}}).then(response=>filteredFeed(response.data,q))
+  return Promise.any([snapshot(q),apiRequest])
 }
 export async function fetchScholarship(slug:string){
   const data=await fetchScholarships()
