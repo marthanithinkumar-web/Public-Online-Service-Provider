@@ -29,6 +29,7 @@ function makeJobs() {
       application_url: 'https://example.gov.in/apply',
       status: 'published',
       verification_status: 'official_source_checked',
+      application_status: 'open',
       is_featured: index === 0,
       source: {
         key: 'sample',
@@ -188,4 +189,31 @@ test('govt and qualification search terms combine in the snapshot', async ({ pag
   await page.getByRole('button', { name: 'Search jobs' }).click()
   await expect(page.locator('.job-card')).toHaveCount(3)
   await expect(page.getByText('Engineering Assistant 4', {exact: true})).toHaveCount(0)
+})
+
+
+test('job snapshot rejects invalid publication evidence and duplicate listings',async({page})=>{
+  const jobs=makeJobs()
+  jobs[1].application_status='closed'
+  delete jobs[2].application_status
+  jobs[3].verification_status='needs_review'
+  jobs[4].source.last_sync_status='running'
+  jobs[5].source_checked_at=new Date(Date.now()-40*3600000).toISOString()
+  jobs[6].application_url='http://example.gov.in/apply'
+  jobs[7].official_notice_url=''
+  jobs[8].slug=jobs[0].slug
+  await openJobs(page,jobs)
+  await expect(page.locator('.job-card')).toHaveCount(4)
+  await expect(page.getByText('Engineering Assistant 1',{exact:true})).toBeVisible()
+  await expect(page.getByText('Engineering Assistant 2',{exact:true})).toHaveCount(0)
+})
+
+test('job snapshot refreshes on the next filter request after its cache expires',async({page})=>{
+  const jobs=makeJobs()
+  await openJobs(page,jobs)
+  await page.route('**/data/jobs.json', route=>route.fulfill({json:{items:[jobs[0]],sources:[]}}))
+  await page.clock.setFixedTime(new Date(Date.now()+61000))
+  await page.getByRole('button',{name:'Government',exact:true}).click()
+  await expect(page.locator('.job-card')).toHaveCount(1)
+  await expect(page.locator('.job-card')).toContainText('Engineering Assistant 1')
 })

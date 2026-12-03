@@ -1,4 +1,5 @@
 import axios from 'axios'
+import {hasJobPublicationEvidence} from './jobEvidence.mjs'
 import {apiBase} from './apiBase'
 
 export type JobSource={key:string;name:string;listing_url:string;last_sync_completed_at?:string|null;last_successful_sync_at?:string|null;last_sync_status?:string;consecutive_failures?:number;fetched_count?:number;published_count?:number;last_error?:string|null;enabled?:boolean}
@@ -17,6 +18,7 @@ export type JobFeedData={items:JobNotification[];count:number;total?:number;veri
 
 const api=axios.create({baseURL:apiBase,timeout:8000})
 let snapshotCache:JobFeedData|null=null
+let snapshotExpiresAt=0
 let snapshotPromise:Promise<JobFeedData>|null=null
 
 const PRIORITY_JOB_SOURCES=['rrb','ssc','india_post_gds','india_post','upsc','sbi']
@@ -53,15 +55,21 @@ function compareJobs(a:JobNotification,b:JobNotification,sort='priority'){
   return bDate-aDate
 }
 
-async function fetchSnapshot(force=false){
-  if(snapshotCache&&!force)return snapshotCache
-  if(snapshotPromise&&!force)return snapshotPromise
+async function fetchSnapshot(){
+  if(snapshotCache && Date.now()<snapshotExpiresAt)return snapshotCache
+  if(snapshotPromise)return snapshotPromise
   snapshotPromise=(async()=>{
-    const response=await fetch('/data/jobs.json',{cache:'default',headers:{Accept:'application/json'}})
-    if(!response.ok)throw new Error('Verified job snapshot is unavailable.')
-    const data=await response.json() as JobFeedData
-    snapshotCache=data
-    return data
+    const controller=new AbortController()
+    const timer=window.setTimeout(()=>controller.abort(),5000)
+    try{
+      const response=await fetch('/data/jobs.json',{cache:'no-cache',headers:{Accept:'application/json'},signal:controller.signal})
+      if(!response.ok)throw new Error('Verified job snapshot is unavailable.')
+      const data=await response.json() as JobFeedData
+      if(!Array.isArray(data?.items))throw new Error('Invalid job snapshot.')
+      snapshotCache=data
+      snapshotExpiresAt=Date.now()+60_000
+      return data
+    }finally{window.clearTimeout(timer)}
   })()
   try{return await snapshotPromise}finally{snapshotPromise=null}
 }
@@ -72,15 +80,6 @@ function zonedParts(timeZone='Asia/Kolkata'){
   return {date:`${value.year}-${value.month}-${value.day}`,time:`${value.hour}:${value.minute}:${value.second}`}
 }
 function indiaToday(){return zonedParts('Asia/Kolkata').date}
-function sourceIsFresh(job:JobNotification){
-  const source=job.source
-  if(!source||!['success','running'].includes(String(source.last_sync_status||'')))return false
-  const checked=Date.parse(source.last_successful_sync_at||source.last_sync_completed_at||'')
-  const seen=Date.parse(job.last_seen_at||'')
-  const age=Date.now()-checked
-  const seenAge=Date.now()-seen
-  return Number.isFinite(checked)&&Number.isFinite(seen)&&age>=-5*60*1000&&age<=36*60*60*1000&&seenAge>=-5*60*1000&&seenAge<=36*60*60*1000
-}
 function deadlineState(job:JobNotification){
   const deadline=String(job.deadline||'')
   if(!/^\d{4}-\d{2}-\d{2}$/.test(deadline))return 'unverified'
@@ -94,7 +93,7 @@ function deadlineState(job:JobNotification){
   return 'deadline_today'
 }
 export function jobApplicationStatus(job:JobNotification){
-  if(job.status!=='published'||!sourceIsFresh(job))return 'unverified'
+  if(job.status!=='published'||!hasJobPublicationEvidence(job))return 'unverified'
   return deadlineState(job)
 }
 export function jobStatusLabel(job:JobNotification){
@@ -119,7 +118,7 @@ export function jobLastVerified(job:JobNotification){
   return Number.isNaN(parsed.getTime())?'Last verified date unavailable':`Last verified ${parsed.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric'})}`
 }
 function isVerifiedPublicJob(job:JobNotification){
-  return job.status==='published'&&sourceIsFresh(job)&&['open','deadline_today'].includes(deadlineState(job))
+  return hasJobPublicationEvidence(job)&&['open','deadline_today'].includes(deadlineState(job))
 }
 
 function filterSnapshot(data:JobFeedData,params:Record<string,string|number|boolean>){
@@ -139,8 +138,10 @@ function filterSnapshot(data:JobFeedData,params:Record<string,string|number|bool
   const rawPage=Number(params.page||1)
   const page=Number.isFinite(rawPage)?Math.max(1,Math.floor(rawPage)):1
   const today=indiaToday()
-  const matching=(data.items||[]).filter(job=>{
-    if(!isVerifiedPublicJob(job))return false
+  const seen=new Set<string>()
+  const matching=data.items.filter(job=>{
+    if(!isVerifiedPublicJob(job)||seen.has(job.slug))return false
+    seen.add(job.slug)
     if(type&&job.job_type!==type)return false
     if(featured&&!job.is_featured)return false
     if(location&&!String(job.location||'').toLowerCase().includes(location))return false
@@ -180,12 +181,14 @@ export function jobRouteSlug(job:Pick<JobNotification,'id'|'slug'>){
 export async function fetchJob(slug:string){
   try{
     const data=await fetchSnapshot()
-    const job=(data.items||[]).find(item=>(item.slug===slug||jobRouteSlug(item)===slug)&&isVerifiedPublicJob(item))
-    if(job){void api.get(`/jobs/${encodeURIComponent(job.slug)}`,{timeout:3500}).catch(()=>undefined);return {job}}
+    const job=(data.items||[]).find(item=>isVerifiedPublicJob(item)&&(item.slug===slug||jobRouteSlug(item)===slug))
+    if(job)return {job}
   }catch{
     // Fall through to the live API when the snapshot cannot be loaded.
   }
-  return (await api.get(`/jobs/${encodeURIComponent(slug)}`)).data as {job:JobNotification}
+  const data=(await api.get(`/jobs/${encodeURIComponent(slug)}`)).data as {job:JobNotification}
+  if(!data?.job||!isVerifiedPublicJob(data.job))throw new Error('Job notice is unavailable.')
+  return data
 }
 
 export async function fetchJobSources(){

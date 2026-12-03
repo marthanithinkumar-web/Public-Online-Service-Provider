@@ -462,3 +462,7 @@ AI Operations enables the Groq streaming check only for roles whose current rout
 Scholarship discovery now accepts the first successfully filtered feed. Invalid HTTP 200 payloads cannot mask a valid response from the other source. The static request has the same five-second deadline as the API. A valid empty items array still represents an empty feed.
 
 The production scholarship check compares Beedi and PM YASASVI listings and student-application deadlines with fresh NSP scheme evidence. The previous November 30 deadline and blanket Beedi exclusion became stale. The check also verifies the public Beedi search against currently open official schemes. Source fetch failures must remain visible.
+
+### Job publication evidence in the browser and SEO
+
+The browser and SEO build share the public job evidence checks used for snapshot listings. Require explicit open application status, official verification, successful source checks, fresh item and source timestamps, HTTPS links, a title and a slug. The browser suppresses duplicate slugs and revalidates the job snapshot on the next request after one minute. Concurrent consumers share an in-flight request. A matching detail snapshot no longer issues a redundant API request. Preserve the existing deadline, AI and other queue requirements.
