@@ -1,3 +1,4 @@
+import {hasJobPublicationEvidence} from '../src/services/jobEvidence.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -128,15 +129,6 @@ function hasCurrentDeadline(item){
   const parsed=new Date(deadline+'T00:00:00Z')
   return !Number.isNaN(parsed.getTime())&&parsed.toISOString().slice(0,10)===deadline&&['open','deadline_today'].includes(jobDeadlineState(item))
 }
-function jobSourceIsFresh(item){
-  const source=item?.source||{}
-  if(!['success','running'].includes(String(source.last_sync_status||'')))return false
-  const checked=Date.parse(String(source.last_successful_sync_at||source.last_sync_completed_at||''))
-  const seen=Date.parse(String(item?.last_seen_at||''))
-  const age=Date.now()-checked
-  const seenAge=Date.now()-seen
-  return Number.isFinite(checked)&&Number.isFinite(seen)&&age>=-5*60*1000&&age<=36*60*60*1000&&seenAge>=-5*60*1000&&seenAge<=36*60*60*1000
-}
 function jobDeadlineState(item){
   const deadline=String(item?.deadline||'')
   const timeZone=String(item?.deadline_timezone||'Asia/Kolkata')
@@ -153,7 +145,7 @@ function jobDeadlineState(item){
   return cutoff&&parts.time>=cutoff?'closed':'deadline_today'
 }
 function isVerifiedOpenJob(item){
-  return item?.status==='published'&&jobSourceIsFresh(item)&&hasCurrentDeadline(item)&&jobDeadlineState(item)==='open'
+  return hasJobPublicationEvidence(item)&&hasCurrentDeadline(item)&&jobDeadlineState(item)==='open'
 }
 
 function uniqueBySlug(items){
