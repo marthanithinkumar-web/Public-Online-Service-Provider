@@ -2,6 +2,9 @@ name: Production public smoke checks
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/production-smoke.yml
   schedule:
     - cron: '17 2 * * *'
   push:
@@ -20,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: production-public-smoke
+  group: production-public-smoke-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -191,7 +194,13 @@ jobs:
                   assert item.get('application_status') == ('deadline_today' if deadline_date == today else 'open'), item.get('title')
           with open('/tmp/beedi.json', encoding='utf-8') as handle:
               beedi=json.load(handle)
-          assert not (beedi.get('items') or []), beedi
+          search_fields = ('title', 'provider', 'source_name', 'source_type', 'region',
+                           'education_level', 'category', 'eligibility', 'academic_year')
+          expected = {item['slug']: item for item in scholarship_items
+                      if any('beedi' in str(item.get(field) or '').casefold() for field in search_fields)}
+          hits = beedi['items']
+          assert beedi['count'] == len(hits) == len(expected), 'Beedi search count differs from active catalog'
+          assert {item['slug']: item for item in hits} == expected, 'Beedi search differs from active catalog'
           print(f"Verified {len(items)} public jobs and {len(scholarship_items)} active official scholarships without a production DB request.")
           PY
 
