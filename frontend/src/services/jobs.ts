@@ -151,7 +151,7 @@ function filterSnapshot(data:JobFeedData,params:Record<string,string|number|bool
     }
     if(deadline==='this_month'&&job.deadline?.slice(0,7)!==today.slice(0,7))return false
     if(!tokens.length)return true
-    const searchable=[job.title,job.organization,job.qualification,job.location,job.source?.name,job.source?.key]
+    const searchable=[job.title,job.organization,job.job_type,job.qualification,job.location,job.source?.name,job.source?.key]
       .map(value=>String(value||'').toLowerCase().normalize('NFC')).join(' ')
     return tokens.every(token=>searchable.includes(token))
   }).sort((a,b)=>compareJobs(a,b,sort))

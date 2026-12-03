@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from threading import Lock
 from time import monotonic
 
-from . import routing_state
+from . import routing_state, usage_events
 from .free_transport import FreeTransport, KEYS
 from .providers.errors import ProviderError
 
@@ -59,6 +59,7 @@ def _reserved_attempt(name, role):
         adapter.reserved_model, shared_day = routing_state.reserve(name, role, _DAILY_LIMIT)
         _counts[name] += 1
         reserved_day = _day
+    event_id = usage_events.reservation(name, role, shared_day)
     start = monotonic()
     failed = False
     latency_ms = None
@@ -75,6 +76,8 @@ def _reserved_attempt(name, role):
             raise
         raise ProviderError('unavailable', 'Free provider is unavailable.') from None
     finally:
+        outcome = 'failed' if failed else ('interrupted' if latency_ms is None else 'ok')
+        usage_events.completion(event_id, name, role, shared_day, outcome, adapter.reported_tokens, latency_ms)
         try:
             routing_state.record_outcome(name, shared_day, adapter.reported_tokens, failed, latency_ms)
         except ProviderError:
@@ -152,6 +155,7 @@ def _faq_events(key, role, streaming):
             _inflight.add(cache_key)
     if immediate is not None:
         if cache_hit:
+            usage_events.cache_hit(role)
             try:
                 routing_state.record_cache_hit()
             except ProviderError:

@@ -180,3 +180,12 @@ test('job search preserves Telugu and Hindi terms in the public snapshot', async
   await submit.click()
   await expect(page.locator('.job-card')).toHaveCount(0)
 })
+
+
+test('govt and qualification search terms combine in the snapshot', async ({ page }) => {
+  await openJobs(page)
+  await page.getByLabel('Search job notices').fill('govt engineering')
+  await page.getByRole('button', { name: 'Search jobs' }).click()
+  await expect(page.locator('.job-card')).toHaveCount(3)
+  await expect(page.getByText('Engineering Assistant 4', {exact: true})).toHaveCount(0)
+})
