@@ -2,6 +2,9 @@ name: Production scholarship discovery smoke
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/production-scholarship-smoke.yml'
   schedule:
     - cron: '15 3 * * *'
   push:
@@ -22,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: production-scholarship-discovery-smoke
+  group: production-scholarship-discovery-smoke-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -35,6 +38,36 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Read current NSP student application windows
+        env:
+          PYTHONPATH: backend
+        run: |
+          python -m pip install --disable-pip-version-check requests==2.32.5
+          python - <<'PY'
+          import json
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          from app.scholarships.discovery import SOURCE_DEFINITIONS, fetch_source, parse_nsp
+
+          source = next(row for row in SOURCE_DEFINITIONS if row['key'] == 'nsp')
+          now = datetime.now(ZoneInfo('Asia/Kolkata'))
+          rows = parse_nsp(fetch_source(source), source, now=now)
+          expected = {}
+          for family in ('beedi', 'pm yasasvi'):
+              schemes = [row for row in rows if family in row['title'].lower()]
+              if not schemes:
+                  raise ValueError(f'No current official application evidence for {family}')
+              expected.update({row['title'].casefold(): row['deadline'] for row in schemes
+                               if row['application_status'] in ('open', 'deadline_today')
+                               and row['deadline'] >= now.date().isoformat()})
+          with open('/tmp/nsp-windows.json', 'w', encoding='utf-8') as handle:
+              json.dump(expected, handle)
+          PY
+
       - name: Wait for discovered scholarship feed deployment
         run: |
           set -Eeuo pipefail
@@ -55,12 +88,15 @@ jobs:
               and any(marker in str(item.get('provider') or '') for marker in ('Welfare Based Scheme)', 'Merit Based Scheme)'))
               for item in items
           )
+          with open('/tmp/nsp-windows.json', encoding='utf-8') as handle:
+              expected = json.load(handle)
+          actual = {item['title'].casefold(): item.get('deadline') for item in items
+                    if any(term in item['title'].lower() for term in ('beedi', 'pm yasasvi'))}
           ok=(
               payload.get('count') == len(items)
               and payload.get('official_count', 0) >= 5
               and all(item.get('status') == 'active' and item.get('application_status') in {'open','deadline_today'} and item.get('source_type') == 'official' and item.get('status_evidence') and (item.get('source_checked_at') or item.get('verified_at')) for item in items)
-              and not any('beedi' in str(item.get('title') or '').lower() for item in items)
-              and sum('pm yasasvi' in str(item.get('title') or '').lower() for item in items) >= 2
+              and actual == expected
               and not bad_provider
           )
           sys.exit(0 if ok else 1)
@@ -132,21 +168,17 @@ jobs:
                   assert 'Welfare Based Scheme)' not in provider, (item['title'], provider)
                   assert 'Merit Based Scheme)' not in provider, (item['title'], provider)
 
-          assert not any('beedi' in str(item.get('title') or '').lower() for item in items), 'Closed Beedi scholarship leaked into the active API'
           csss_items=[item for item in items if 'central sector scheme of scholarship for college and university students' in str(item.get('title') or '').lower()]
           for item in csss_items:
               match = re.search(r'Student Application\s+Open till\s*:\s*(\d{2}-\d{2}-\d{4})', item['status_evidence'], re.I)
               assert match and datetime.strptime(match[1], '%d-%m-%Y').date().isoformat() == item.get('deadline'), item['title']
-          yasasvi=[item for item in items if 'pm yasasvi' in str(item.get('title') or '').lower()]
-          assert len(yasasvi) >= 2, f'Both officially open PM YASASVI schemes must be published: {yasasvi}'
-          for item in yasasvi:
-              assert item.get('deadline') == '2026-11-30', item
-              assert item.get('application_status') in {'open','deadline_today'}, item
-              assert 'Student Application Open till : 30-11-2026' in str(item.get('status_evidence') or ''), item
-
+          with open('/tmp/nsp-windows.json', encoding='utf-8') as handle:
+              expected = json.load(handle)
           with open('/tmp/beedi.json', encoding='utf-8') as handle:
-              beedi=json.load(handle)
-          assert not beedi.get('items'), f'Closed Beedi applications remain searchable: {beedi.get("items", [])[:3]}'
+              beedi = json.load(handle)
+          assert {row['title'].casefold(): row.get('deadline') for row in beedi['items']} == {
+              title: deadline for title, deadline in expected.items() if 'beedi' in title
+          }, 'Beedi search differs from current official application windows'
 
           with open('/tmp/csss.json', encoding='utf-8') as handle:
               csss=json.load(handle)
