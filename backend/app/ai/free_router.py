@@ -179,23 +179,38 @@ def _faq_events(key, role, streaming):
             _inflight.discard(cache_key)
 
 
+def _has_faq_script(text, language):
+    if language == 'Hindi':
+        return any('\u0900' <= char <= '\u097f' and char.isalpha() for char in text)
+    if language == 'Telugu':
+        return any('\u0c00' <= char <= '\u0c7f' and char.isalpha() for char in text)
+    return True
+
+
 def _provider_faq_events(key, role, streaming, order, cache_key):
     prompt = f'{_TOPICS[key[0]]} Reply in {key[1]}, in one sentence.'
     for name in order:
+        displayed = False
         try:
             if streaming and name == 'groq':
                 pieces = []
                 with _reserved_attempt(name, role) as adapter:
                     for piece in adapter.stream_prompt(role, prompt):
                         pieces.append(piece)
-                        yield {'text': piece}
+                        if displayed:
+                            yield {'text': piece}
+                        elif _has_faq_script(piece, key[1]):
+                            displayed = True
+                            yield {'text': ''.join(pieces)}
                     result = ''.join(pieces)
                     if not result.strip():
                         raise ValueError('Empty provider response')
             else:
                 result = _request(name, role, prompt)
+            if not _has_faq_script(result, key[1]):
+                continue
         except ProviderError:
-            if streaming:
+            if displayed:
                 yield {'reset': True}
             continue
         with _lock:

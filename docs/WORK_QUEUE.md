@@ -452,3 +452,9 @@ Government and private job types are now searchable alongside title, location an
 ### Local multilingual streaming diagnostics
 
 AI Operations defaults to a local fee example in English, Hindi or Telugu. It sends the complete local answer through the streaming response protocol. Groq remains subject to its hard-free account gate. Existing API callers omitting the provider retain their Groq diagnostic. Fixed FAQ routing now recognizes additional Hindi and Telugu spellings and normalizes punctuation and whitespace while still requiring a whole-question match. Live external rankings and provider failover verification await verified accounts. Earlier non-AI tasks remain in this register.
+
+### Regional-language FAQ fallback and streaming controls
+
+For fixed Hindi and Telugu FAQs, provider replies must contain a letter in the requested script before being displayed or cached. A script mismatch advances to the next eligible provider, then the built-in answer. Valid streamed prefixes are preserved. Script presence is a narrow check; live multilingual accuracy and speed still require accounts verified to reject billable usage.
+
+AI Operations enables the Groq streaming check only for roles whose current routing order includes it and whose provider is eligible, outside cooldown and has remaining requests. Changing roles returns the test to POSP local. The December 3 official job refresh following PR #288 passed. Earlier source recovery and other non-AI requirements remain in the queue.

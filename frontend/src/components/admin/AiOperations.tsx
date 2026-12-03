@@ -66,7 +66,7 @@ export default function AiOperations(){
           <li key={index}>{event.provider} · {event.result === 'ok' ? `Answered in ${event.latency_ms} ms` : 'Failed'}</li>)}</ol>
       </details>}
       <FeeBenchmarks routing={overview.ai.free_routing}/>
-      <FreeStreamCheck eligible={overview.ai.free_routing.providers.groq?.eligible === true}/>
+      <FreeStreamCheck routing={overview.ai.free_routing}/>
     </section>}
     <div className="section-header">
       <div><span className="eyebrow">POSP AI</span><h2>AI Operations</h2><p>One place to understand jobs, scholarships, source health and runtime issues.</p></div>

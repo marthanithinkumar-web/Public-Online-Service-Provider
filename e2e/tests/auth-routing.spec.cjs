@@ -322,7 +322,7 @@ test('admin streaming check displays complete output and discards incomplete rep
   await installSession(page, { isAdmin:true })
   await page.route('**/api/**', route => route.fulfill({json:{}}))
   await page.route('**/api/admin/ai/overview', route => route.fulfill({json:{
-    ai:{free_routing:{providers:{groq:{eligible:true}},counts:{},events:[]}},
+    ai:{free_routing:{providers:{groq:{eligible:true,cooling_down:false,remaining_requests:2}},shared:{orders:{admin:[],client:['groq']}},counts:{},events:[]}},
   }}))
   let complete = true
   let provider = 'builtin'
@@ -333,6 +333,7 @@ test('admin streaming check displays complete output and discards incomplete rep
   })
   await page.goto('/admin/ai-operations')
   await page.getByText('Test answer streaming',{exact:true}).click()
+  await expect(page.getByLabel('Streaming provider').locator('option[value="groq"]')).toBeDisabled()
   await page.getByLabel('Model role').selectOption('client')
   await page.getByLabel('Language',{exact:true}).selectOption('Telugu')
   const run = page.getByRole('button',{name:'Run streaming check'})
