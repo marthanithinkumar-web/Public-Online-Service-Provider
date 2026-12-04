@@ -37,7 +37,21 @@ function paymentName(name:string){return /^apply\s+/i.test(name)?name.replace(/^
 export default function ServiceDirectory(){
  const location=useLocation();const config=CONFIG[location.pathname]||CONFIG['/government-services'];const payment=location.pathname==='/recharge-bills'
  const [catalog,setCatalog]=useState<any[]>(()=>readCachedServices(true));const [loading,setLoading]=useState(catalog.length===0);const [query,setQuery]=useState('');const [active,setActive]=useState('All')
- useEffect(()=>{let mounted=true;fetchServiceCatalog().then(items=>{if(mounted)setCatalog(items)}).catch(()=>{}).finally(()=>{if(mounted)setLoading(false)});return()=>{mounted=false}},[])
+ const [loadError,setLoadError]=useState(false)
+ const [retry,setRetry]=useState(0)
+ useEffect(()=>{
+   let mounted=true
+   fetchServiceCatalog(retry>0)
+     .then(items=>{if(mounted)setCatalog(items)})
+     .catch(()=>{if(mounted)setLoadError(true)})
+     .finally(()=>{if(mounted)setLoading(false)})
+   return ()=>{mounted=false}
+ },[retry])
+ const retryCatalog=()=>{
+   setLoadError(false)
+   setLoading(catalog.length===0)
+   setRetry(value=>value+1)
+ }
  useEffect(()=>{setQuery('');setActive('All')},[location.pathname])
  const scoped=useMemo(()=>catalog.filter(s=>{const hay=`${s.name||''} ${s.category||''} ${s.keywords||''} ${s.description||''}`.toLowerCase();if(payment)return config.terms.some(term=>hay.includes(term));return !PAYMENT_TERMS.some(term=>hay.includes(term))}),[catalog,config,payment])
  const services=useMemo(()=>{const q=query.trim().toLowerCase();return scoped.filter(s=>{const hay=`${s.name||''} ${s.category||''} ${s.keywords||''} ${s.description||''}`.toLowerCase();return(!q||hay.includes(q))&&(active==='All'||bucketFor(s,payment)===active)})},[scoped,query,active,payment])
@@ -48,7 +62,8 @@ export default function ServiceDirectory(){
   {payment&&<p className="directory-flow-note"><strong>Simple 3-step flow:</strong> choose a service → enter account and amount → review and submit. Every request gets a reference number and can be tracked from your dashboard.</p>}
   <section className="directory-toolbar" aria-label={`${config.title} tools`}><label className="directory-search"><span>Search</span><input aria-label={`Search ${config.title}`} placeholder={payment?'Search mobile, DTH, electricity, FASTag…':'Search certificate, Aadhaar, PAN, land, licence…'} value={query} onChange={e=>setQuery(e.target.value)}/></label><div className="directory-count"><strong>{services.length}</strong><span>services found</span></div></section>
   <nav className="directory-chips" aria-label="Service categories"><button type="button" className={active==='All'?'active':''} onClick={()=>setActive('All')}>All</button>{config.quick.map(item=><button type="button" className={active===item?'active':''} key={item} onClick={()=>setActive(item)}>{item}</button>)}</nav>
-  {loading?<div className="empty-state" role="status">Loading services…</div>:services.length===0?<div className="empty-state"><h2>No matching services found</h2><p>Try another search or choose a different category.</p><button className="btn btn-primary" type="button" onClick={()=>{setQuery('');setActive('All')}}>Show all services</button></div>:<div className="directory-groups">{grouped.map(group=><section className="directory-group" key={group.name}><header><div><h2>{group.name}</h2><p>{group.items.length} available</p></div></header><div className="directory-card-grid">{group.items.map(s=><article className="directory-card" key={s.id}><div className="directory-card-top"><span>{s.category||group.name}</span><strong>{s.price_inr == null || s.price_inr === '' ? 'Fee unconfirmed' : `₹${s.price_inr}`}</strong></div><h3>{payment?paymentName(s.name):s.name}</h3>{s.description&&<p>{s.description}</p>}<Link className="btn btn-primary" to={destination(s)}>{payment?'Pay →':'View details & apply →'}</Link></article>)}</div></section>)}</div>}
+  {loadError&&<div className="empty-state" role="alert"><p>{catalog.length?'The directory could not refresh. Showing previously saved services.':'Services are temporarily unavailable.'}</p><button className="btn btn-primary" type="button" onClick={retryCatalog}>Try again</button></div>}
+  {loadError&&!catalog.length?null:loading?<div className="empty-state" role="status">Loading services…</div>:services.length===0?<div className="empty-state"><h2>No matching services found</h2><p>Try another search or choose a different category.</p><button className="btn btn-primary" type="button" onClick={()=>{setQuery('');setActive('All')}}>Show all services</button></div>:<div className="directory-groups">{grouped.map(group=><section className="directory-group" key={group.name}><header><div><h2>{group.name}</h2><p>{group.items.length} available</p></div></header><div className="directory-card-grid">{group.items.map(s=><article className="directory-card" key={s.id}><div className="directory-card-top"><span>{s.category||group.name}</span><strong>{s.price_inr == null || s.price_inr === '' ? 'Fee unconfirmed' : `₹${s.price_inr}`}</strong></div><h3>{payment?paymentName(s.name):s.name}</h3>{s.description&&<p>{s.description}</p>}<Link className="btn btn-primary" to={destination(s)}>{payment?'Pay →':'View details & apply →'}</Link></article>)}</div></section>)}</div>}
   <section className="directory-help"><div><strong>Not sure which service to choose?</strong><span>Use the search above or contact support and we’ll help you find the right option.</span></div><Link to="/contact">Get help →</Link></section>
  </div>
 }

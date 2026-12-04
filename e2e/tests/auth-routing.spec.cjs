@@ -517,3 +517,29 @@ test('fee refresh preserves catalog age and an expired directory fetches new ser
   expect(catalogCalls).toBeGreaterThan(0)
   expect(feeCalls).toBe(previousFeeCalls)
 })
+
+
+test('directory distinguishes a stalled catalog from no matches and retries with the search intact',async({page})=>{
+  let live=false
+  await page.route('**/api/services',route=>live
+    ? route.fulfill({json:[{id:55,name:'Recovery certificate',category:'Certificates',price_inr:10}]})
+    : route.fulfill({status:503,json:{error:'unavailable'}}))
+  let release
+  const gate=new Promise(resolve=>{release=resolve})
+  await page.route('**/seo-catalog.json',async route=>{
+    await gate
+    await route.abort().catch(()=>{})
+  })
+  try{
+    await page.goto('/government-services')
+    const search=page.getByRole('textbox',{name:'Search Government Services'})
+    await search.fill('Recovery')
+    await expect(page.getByRole('alert')).toContainText('Services are temporarily unavailable.',{timeout:10000})
+    await expect(page.getByRole('heading',{name:'No matching services found'})).toHaveCount(0)
+    live=true
+    await page.getByRole('button',{name:'Try again'}).click()
+    await expect(page.getByRole('heading',{name:'Recovery certificate'})).toBeVisible()
+    await expect(search).toHaveValue('Recovery')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  }finally{release()}
+})

@@ -472,3 +472,7 @@ The general public release smoke now compares Beedi scholarship search results w
 ### Service directory cache and fee freshness
 
 A scholarship fee refresh preserves the timestamp of the catalog response. Once the 15-minute catalog window expires, the next fetch checks for changed services. Catalogs without a scholarship service skip the fee request. A successful live catalog can be cached even when the optional fee lookup is unavailable. The browser regression checks fee updates, cache expiry and retrieval of the new directory listing. Live provider qualification and the earlier outstanding product requirements remain open.
+
+### Public directory outage recovery
+
+The published service snapshot now revalidates on demand after 15 minutes. A request that stalls for 3.5 seconds releases the shared request so later attempts can retry. If the live and published catalogs both fail, the service directory shows a retry action, retains any existing entries and preserves search and category selections. The browser regression exercises a stalled snapshot, a failed live feed and recovery on retry.
