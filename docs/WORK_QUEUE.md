@@ -476,3 +476,7 @@ A scholarship fee refresh preserves the timestamp of the catalog response. Once 
 ### Public directory outage recovery
 
 The published service snapshot now revalidates on demand after 15 minutes. A request that stalls for 3.5 seconds releases the shared request so later attempts can retry. If the live and published catalogs both fail, the service directory shows a retry action, retains any existing entries and preserves search and category selections. The browser regression exercises a stalled snapshot, a failed live feed and recovery on retry.
+
+### December 4 — Authentication connection recovery
+
+Client and administrator sign-in now distinguish an unavailable health check from a completed connection. Retry connection sends only a health request. A forced retry bypasses the cached result but joins any in-flight probe, and expiry of an older result cannot clear a newer request. Credentials still use the existing login endpoint and retry policy. The browser fixtures cover both forms, including submitting while a retried probe remains in flight beyond the old cache window. Provider qualification, source recovery and earlier outstanding requirements remain open.

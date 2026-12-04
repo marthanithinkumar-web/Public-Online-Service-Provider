@@ -8,12 +8,21 @@ const api = axios.create({ baseURL: apiBase, timeout: AUTH_TIMEOUT_MS })
 const apiOrigin = apiBase.replace(/\/api\/?$/, '')
 let warmPromise: Promise<boolean> | null = null
 
+let lastWarmResult: {ready:boolean; expiresAt:number} | null = null
+
 export function warmAuthServer(force=false): Promise<boolean>{
-  if(warmPromise && !force)return warmPromise
-  warmPromise = axios.get(`${apiOrigin}/health`, { timeout: WARM_TIMEOUT_MS })
+  if(warmPromise)return warmPromise
+  if(!force && lastWarmResult && Date.now()<lastWarmResult.expiresAt){
+    return Promise.resolve(lastWarmResult.ready)
+  }
+  warmPromise=axios.get(`${apiOrigin}/health`,{timeout:WARM_TIMEOUT_MS})
     .then(()=>true)
     .catch(()=>false)
-    .finally(()=>{ window.setTimeout(()=>{ warmPromise=null }, 15000) })
+    .then(ready=>{
+      lastWarmResult={ready,expiresAt:Date.now()+15000}
+      return ready
+    })
+    .finally(()=>{warmPromise=null})
   return warmPromise
 }
 

@@ -543,3 +543,40 @@ test('directory distinguishes a stalled catalog from no matches and retries with
     await expect(page.getByRole('alert')).toHaveCount(0)
   }finally{release()}
 })
+
+
+for (const path of ['/login','/admin/login']) {
+  test(`failed health check can retry without submitting credentials at ${path}`,async({page})=>{
+    let healthCalls=0,loginCalls=0
+    let release
+    const waiting=new Promise(resolve=>{release=resolve})
+    await page.route('**/health',async route=>{
+      healthCalls++
+      if(healthCalls===1)return route.fulfill({status:503,json:{status:'starting'}})
+      await waiting
+      return route.fulfill({json:{status:'ok'}})
+    })
+    await page.route('**/api/auth/login',route=>{
+      loginCalls++
+      return route.fulfill({status:401,json:{error:'Fixture login declined'}})
+    })
+    await page.clock.install()
+    try {
+      await page.goto(path)
+      await expect(page.getByRole('status')).toContainText('Could not confirm the server connection')
+      await page.getByRole('button',{name:'Retry connection'}).click()
+      await expect.poll(()=>healthCalls).toBe(2)
+      await page.clock.fastForward(16000)
+      const form=page.getByRole('form',{name:path==='/login'?'Login form':'Administrator login form'})
+      await form.getByLabel(/email address/i).fill('fixture@example.test')
+      await form.locator('input[type=password]').fill('fixture-only')
+      await form.locator('button[type=submit]').click()
+      await expect(form.getByText(/signing (you )?in securely/i)).toBeVisible()
+      expect(healthCalls).toBe(2)
+      expect(loginCalls).toBe(0)
+    } finally {release()}
+    await expect(page.getByRole('alert')).toContainText('Fixture login declined')
+    expect(healthCalls).toBe(2)
+    expect(loginCalls).toBe(1)
+  })
+}
