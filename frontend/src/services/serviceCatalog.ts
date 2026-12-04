@@ -11,6 +11,7 @@ let catalogRevision=0
 let scholarshipFeeRequest:Promise<number|null>|null=null
 let snapshotRequest:Promise<any[]>|null=null
 let snapshotItems:any[]|null=null
+let snapshotExpiresAt=0
 
 function normalizeSnapshotService(item:any){
   if(!item||typeof item.name!=='string')return null
@@ -42,15 +43,18 @@ export function readPrerenderedService(slug?:string){
 }
 
 async function fetchSnapshotCatalog(){
-  if(snapshotItems)return snapshotItems
+  if(snapshotItems && Date.now()<snapshotExpiresAt)return snapshotItems
   if(snapshotRequest)return snapshotRequest
-  snapshotRequest=fetch('/seo-catalog.json',{cache:'default',headers:{Accept:'application/json'}}).then(async response=>{
+  const controller=new AbortController()
+  const timeout=window.setTimeout(()=>controller.abort(),REQUEST_TIMEOUT_MS)
+  snapshotRequest=fetch('/seo-catalog.json',{cache:'no-cache',signal:controller.signal,headers:{Accept:'application/json'}}).then(async response=>{
     if(!response.ok)throw new Error('Service snapshot is unavailable.')
     const data=await response.json()
     if(!Array.isArray(data))throw new Error('Service snapshot is invalid.')
     snapshotItems=data.map(normalizeSnapshotService).filter(Boolean)
+    snapshotExpiresAt=Date.now()+MAX_AGE_MS
     return snapshotItems
-  }).finally(()=>{snapshotRequest=null})
+  }).finally(()=>{window.clearTimeout(timeout);snapshotRequest=null})
   return snapshotRequest
 }
 
