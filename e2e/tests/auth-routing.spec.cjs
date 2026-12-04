@@ -484,3 +484,36 @@ test('malformed public scholarship snapshot cannot hide a valid API listing',asy
   }finally{releaseApi()}
   await expect(page.getByText('Verified fixture award',{exact:true}).first()).toBeVisible()
 })
+
+
+test('fee refresh preserves catalog age and an expired directory fetches new services',async({page})=>{
+  const key='psp_service_catalog_v2'
+  const start=new Date('2026-09-10T10:00:00Z')
+  await page.clock.setFixedTime(start)
+  const savedAt=start.getTime()-14*60_000
+  await page.addInitScript(({key,savedAt})=>{
+    if(!sessionStorage.getItem('seeded-catalog')){
+      localStorage.setItem(key,JSON.stringify({saved_at:savedAt,items:[{id:11,name:'Scholarship fixture',category:'Education',price_inr:20}]}))
+      sessionStorage.setItem('seeded-catalog','1')
+    }
+  },{key,savedAt})
+  let catalogCalls=0, feeCalls=0
+  await page.route('**/api/services',route=>{
+    catalogCalls++
+    return route.fulfill({json:[{id:12,name:'New certificate fixture',category:'Certificates',price_inr:10}]})
+  })
+  await page.route('**/api/fees/scholarship-assistance',route=>{
+    feeCalls++
+    return route.fulfill({json:{price_inr:85}})
+  })
+  await page.goto('/government-services')
+  await expect(page.locator('.directory-card').filter({hasText:'Scholarship fixture'})).toContainText('₹85')
+  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).saved_at,key)).toBe(savedAt)
+  expect(catalogCalls).toBe(0)
+  const previousFeeCalls=feeCalls
+  await page.clock.setFixedTime(new Date(start.getTime()+2*60_000))
+  await page.reload()
+  await expect(page.getByRole('heading',{name:'New certificate fixture'})).toBeVisible()
+  expect(catalogCalls).toBeGreaterThan(0)
+  expect(feeCalls).toBe(previousFeeCalls)
+})

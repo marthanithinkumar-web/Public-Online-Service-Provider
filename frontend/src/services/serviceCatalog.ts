@@ -7,6 +7,7 @@ const MAX_AGE_MS=15*60*1000
 const STALE_MAX_AGE_MS=7*24*60*60*1000
 const REQUEST_TIMEOUT_MS=3500
 let request:Promise<any[]>|null=null
+let catalogRevision=0
 let scholarshipFeeRequest:Promise<number|null>|null=null
 let snapshotRequest:Promise<any[]>|null=null
 let snapshotItems:any[]|null=null
@@ -63,16 +64,32 @@ export async function fetchServiceSnapshot(slug:string){
   return (await fetchSnapshotCatalog()).find(item=>item.slug===normalized)||null
 }
 
-export function readCachedServices(allowStale=false):any[]{
+function readCatalogEntry(allowStale=false):{saved_at:number;items:any[]}|null{
   try{
     const cached=JSON.parse(localStorage.getItem(CACHE_KEY)||'null')
     const maxAge=allowStale?STALE_MAX_AGE_MS:MAX_AGE_MS
-    if(!cached||Date.now()-cached.saved_at>=maxAge||!Array.isArray(cached.items))return[]
-    return cached.items.filter((item:any)=>item&&Number.isFinite(Number(item.id))&&typeof item.name==='string')
-  }catch{return[]}
+    if(!cached || !Number.isFinite(cached.saved_at) || !Array.isArray(cached.items))return null
+    const age=Date.now()-cached.saved_at
+    if(age<0 || age>=maxAge)return null
+    return {saved_at:cached.saved_at,items:cached.items.filter((item:any)=>item&&Number.isFinite(Number(item.id))&&typeof item.name==='string')}
+  }catch{return null}
+}
+
+export function readCachedServices(allowStale=false):any[]{
+  return readCatalogEntry(allowStale)?.items||[]
+}
+
+function saveCatalog(items:any[],savedAt:number){
+  try{localStorage.setItem(CACHE_KEY,JSON.stringify({saved_at:savedAt,items}))}catch{}
+}
+
+function isScholarshipService(item:any){
+  const category=typeof item?.category==='string'?item.category:item?.category?.name||''
+  return /scholarship/i.test([item?.name,item?.catalog_name,category].join(' '))
 }
 
 async function applyCurrentScholarshipFee(items:any[]):Promise<any[]>{
+  if(!items.some(isScholarshipService))return items
   if(!scholarshipFeeRequest){
     scholarshipFeeRequest=fetchPublicScholarshipAssistanceFee()
       .then(result=>result?.price_inr != null && Number.isFinite(Number(result.price_inr))?Math.max(0,Number(result.price_inr)):null)
@@ -81,24 +98,27 @@ async function applyCurrentScholarshipFee(items:any[]):Promise<any[]>{
   }
   const currentFee=await scholarshipFeeRequest
   if(currentFee===null)return items
-  const updated=items.map(item=>{
-    const category=typeof item?.category==='string'?item.category:item?.category?.name||''
-    const identity=`${item?.name||''} ${item?.catalog_name||''} ${category}`
-    return /scholarship/i.test(identity)?{...item,price_inr:currentFee}:item
-  })
-  try{localStorage.setItem(CACHE_KEY,JSON.stringify({saved_at:Date.now(),items:updated}))}catch{}
-  return updated
+  return items.map(item=>isScholarshipService(item)?{...item,price_inr:currentFee}:item)
 }
 
 export async function fetchServiceCatalog(force=false):Promise<any[]>{
-  const cached=readCachedServices()
-  if(cached.length&&!force)return applyCurrentScholarshipFee(cached)
   if(request)return request
+  const cached=readCatalogEntry()
+  const revision=catalogRevision
+  if(cached?.items.length&&!force){
+    const items=await applyCurrentScholarshipFee(cached.items)
+    if(items!==cached.items && revision===catalogRevision && readCatalogEntry()?.saved_at===cached.saved_at){
+      saveCatalog(items,cached.saved_at)
+    }
+    return items
+  }
   request=axios.get(`${apiBase}/services`,{timeout:REQUEST_TIMEOUT_MS})
     .then(async response=>{
       if(!Array.isArray(response.data))throw new Error('The service catalog response is invalid.')
-      const items=response.data
-      return applyCurrentScholarshipFee(items)
+      const savedAt=Date.now()
+      const items=await applyCurrentScholarshipFee(response.data)
+      if(revision===catalogRevision)saveCatalog(items,savedAt)
+      return items
     })
     .catch(async()=>{
       // Keep homepage discovery useful while the API is waking or unavailable.
@@ -109,7 +129,7 @@ export async function fetchServiceCatalog(force=false):Promise<any[]>{
   return request
 }
 
-export function clearServiceCatalog(){try{localStorage.removeItem(CACHE_KEY)}catch{}}
+export function clearServiceCatalog(){catalogRevision++;try{localStorage.removeItem(CACHE_KEY)}catch{}}
 
 export function slugifyServiceName(value:string){
   return String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'service'
