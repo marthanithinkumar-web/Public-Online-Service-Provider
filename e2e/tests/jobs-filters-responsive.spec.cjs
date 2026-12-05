@@ -217,3 +217,37 @@ test('job snapshot refreshes on the next filter request after its cache expires'
   await expect(page.locator('.job-card')).toHaveCount(1)
   await expect(page.locator('.job-card')).toContainText('Engineering Assistant 1')
 })
+
+test('job filter changes hide prior notices while loading and after failure, then retry the same filter',async({page})=>{
+  const jobs=makeJobs()
+  const government=jobs[0], privateJob=jobs[3]
+  let recovered=false
+  let release
+  const waiting=new Promise(resolve=>{release=resolve})
+  await page.route('**/data/jobs.json',route=>route.fulfill({status:503,body:''}))
+  await page.route('**/api/jobs/sources',route=>route.fulfill({json:{items:[]}}))
+  await page.route('**/api/jobs/?**',async route=>{
+    const isPrivate=new URL(route.request().url()).searchParams.get('type')==='private'
+    if(isPrivate&&!recovered){
+      await waiting
+      return route.fulfill({status:503,body:''})
+    }
+    const items=[isPrivate?privateJob:government]
+    return route.fulfill({json:{items,count:1,total:1}})
+  })
+  await page.goto('/jobs')
+  const cards=page.locator('.job-card')
+  await expect(cards).toContainText(government.title)
+  try{
+    await page.getByRole('button',{name:'Private',exact:true}).click()
+    await expect(page.getByText('Loading current notices…')).toBeVisible()
+    await expect(cards).toHaveCount(0,{timeout:1800})
+  }finally{release()}
+  await expect(page.getByRole('alert')).toContainText('could not load')
+  await expect(cards).toHaveCount(0)
+  recovered=true
+  await page.getByRole('button',{name:'Try again'}).click()
+  await expect(cards).toHaveCount(1)
+  await expect(cards).toContainText(privateJob.title)
+  await expect(page).toHaveURL(/type=private/)
+})

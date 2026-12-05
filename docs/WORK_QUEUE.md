@@ -490,3 +490,7 @@ The homepage and client dashboard share Unicode-aware service search. Hindi and 
 ### Scholarship filter reset and outage recovery
 
 The scholarship directory can retry a failed feed request while preserving the current search and sorting. Reset filters restores the query, category, study level, region and default deadline sort in one action using the current active listings. The Chromium fixture covers an outage, recovery, combined filters, empty results and exclusion of closed listings after reset.
+
+### Job filter results during outages
+
+The jobs directory hides the previous query's notice cards while a filter request is pending or has failed. Retry keeps the selected filters. The browser regression switches from a government notice to the private filter, holds the response, fails both feeds, and verifies that retry shows only the private notice.
