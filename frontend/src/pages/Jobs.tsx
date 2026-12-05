@@ -130,7 +130,7 @@ export default function Jobs(){
       {loading&&<div className="dashboard-state"><div className="loading-dot"/><p>Loading current notices…</p></div>}
       {error&&<div className="dashboard-state error-state" role="alert"><p>{error}</p><button onClick={()=>setRetryCount(value=>value+1)}>Try again</button></div>}
       {!loading&&!error&&!jobs.length&&<div className="empty-dashboard"><h3>No matching published notices</h3><p>Try broader keywords or clear some filters. Notices with incomplete or uncertain data remain in administrator review.</p></div>}
-      <div className="jobs-list">{jobs.map(job=><JobCard key={job.id} job={job}/>)}</div>
+      {!loading&&!error&&<div className="jobs-list">{jobs.map(job=><JobCard key={job.id} job={job}/>)}</div>}
       {!loading&&!error&&total>PAGE_SIZE&&<nav className="job-pagination" aria-label="Job result pages">
         <button type="button" disabled={page<=1} onClick={()=>movePage(page-1)}>Previous</button>
         <span>Page {page} of {pageCount}</span>
