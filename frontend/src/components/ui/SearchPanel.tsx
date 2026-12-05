@@ -1,10 +1,9 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Link,useLocation} from 'react-router-dom'
-import {fetchPublishedServices,fetchServiceCatalog,readCachedServices,servicePath,serviceSearchTokens} from '../../services/serviceCatalog'
+import {fetchPublishedServices,fetchServiceCatalog,readCachedServices,normalizeServiceSearch,servicePath,serviceSearchTokens} from '../../services/serviceCatalog'
 
 const POPULAR=['Income certificate','Scholarships','Government jobs','Aadhaar update','Birth certificate','Ration card']
 const categoryName=(service:any)=>typeof service.category==='string'?service.category:service.category?.name||'Other services'
-const normalise=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\bgovt\b/g,'government')
 
 export default function SearchPanel({context='home',variant='section'}:{context?:'home'|'dashboard',variant?:'section'|'hero'}){
   const location=useLocation()
@@ -38,7 +37,7 @@ export default function SearchPanel({context='home',variant='section'}:{context?
     if(location.hash==='#service-search')requestAnimationFrame(()=>{document.getElementById('service-search')?.scrollIntoView({behavior:'smooth',block:'center'});inputRef.current?.focus()})
   },[context,location.hash,location.search])
 
-  const results=useMemo(()=>{if(!term)return[];const tokens=serviceSearchTokens(term);if(!tokens.length)return services;return services.filter(service=>{const searchable=normalise(`${service.name||''} ${service.catalog_name||''} ${service.description||''} ${service.keywords||''} ${categoryName(service)}`);return tokens.every(token=>searchable.includes(token))})},[services,term])
+  const results=useMemo(()=>{if(!term)return[];const tokens=serviceSearchTokens(term);if(!tokens.length)return services;return services.filter(service=>{const searchable=normalizeServiceSearch(`${service.name||''} ${service.catalog_name||''} ${service.description||''} ${service.keywords||''} ${categoryName(service)}`);return tokens.every(token=>searchable.includes(token))})},[services,term])
   const categories=useMemo(()=>Array.from(new Set(results.map(categoryName))).sort(),[results])
   const visible=useMemo(()=>category?results.filter(item=>categoryName(item)===category):results,[results,category])
   const showingCatalogFallback=services.some(service=>service.__catalogFallback)

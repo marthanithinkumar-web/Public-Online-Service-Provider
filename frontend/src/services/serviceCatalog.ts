@@ -144,8 +144,13 @@ export function servicePath(service:any){
 }
 
 const ACTION_WORDS=new Set(['apply','application','applications','assistance','service','services'])
+export function normalizeServiceSearch(value:string){
+  return value.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim()
+    .split(' ').map(word=>word==='govt'?'government':word).join(' ')
+}
+
 export function serviceSearchTokens(value:string){
-  return String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\bgovt\b/g,'government').split(' ').filter(token=>token&&!ACTION_WORDS.has(token))
+  return normalizeServiceSearch(value).split(' ').filter(token=>token&&!ACTION_WORDS.has(token))
 }
 
 export function isHomepageHighlightEligible(service:any){
