@@ -1,6 +1,7 @@
 import React,{FormEvent,useEffect,useState} from 'react'
 import {useSearchParams} from 'react-router-dom'
 import {fetchJobs,fetchJobSources,JobNotification,JobSource} from '../services/jobs'
+import JobSourceStatus from '../components/jobs/JobSourceStatus'
 import JobCard from '../components/jobs/JobCard'
 
 const PAGE_SIZE=10
@@ -137,6 +138,6 @@ export default function Jobs(){
         <button type="button" disabled={page>=pageCount} onClick={()=>movePage(page+1)}>Next</button>
       </nav>}
     </section>
-    <section className="job-source-transparency"><div><span className="eyebrow">Source transparency</span><h2>Approved official sources</h2><p>The official boards are checked automatically every day at about 7:45 AM IST. New notices appear after source, duplicate, date and completeness checks; unclear details are never guessed.</p><p>This independent website links to source organizations; it does not represent them. Always confirm eligibility, fees and deadlines in the official notice.</p></div><div className="source-chip-list">{sources.map(source=><a key={source.key} href={source.listing_url} target="_blank" rel="noopener noreferrer"><span className={'source-status '+(source.last_sync_status==='success'?'healthy':'')}/><strong>{source.name}</strong><small>{source.last_successful_sync_at?'Last successful check '+new Date(source.last_successful_sync_at).toLocaleString('en-IN'):(source.last_sync_completed_at?'Last attempt '+new Date(source.last_sync_completed_at).toLocaleString('en-IN'):'Scheduled for daily checks')+(Number(source.consecutive_failures||0)>0?' · '+source.consecutive_failures+' consecutive failure(s)':'')}</small></a>)}</div></section>
+    <section className="job-source-transparency"><div><span className="eyebrow">Source transparency</span><h2>Approved official sources</h2><p>The official boards are checked automatically every day at about 7:45 AM IST. New notices appear after source, duplicate, date and completeness checks; unclear details are never guessed.</p><p>This independent website links to source organizations; it does not represent them. Always confirm eligibility, fees and deadlines in the official notice.</p></div><div className="source-chip-list">{sources.map(source=><a key={source.key} href={source.listing_url} target="_blank" rel="noopener noreferrer"><JobSourceStatus source={source}/></a>)}</div></section>
   </div>
 }
