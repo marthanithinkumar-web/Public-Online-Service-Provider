@@ -580,3 +580,24 @@ for (const path of ['/login','/admin/login']) {
     expect(loginCalls).toBe(1)
   })
 }
+
+test('service search matches Hindi, Telugu and mixed-script catalog terms', async ({page}) => {
+  await page.route('**/api/**', route=>route.fulfill({json:[]}))
+  await page.route('**/api/services', route=>route.fulfill({json:[
+    {id:1,slug:'income',name:'Income certificate',keywords:'आय प्रमाण पत्र, ఆదాయ ధృవీకరణ'},
+    {id:2,slug:'birth',name:'Birth certificate',keywords:'जन्म प्रमाण पत्र, జనన ధృవీకరణ'}
+  ]}))
+  await page.goto('/')
+  const panel=page.locator('#service-search')
+  const input=panel.getByRole('searchbox')
+  for(const [query,name] of [['आय','Income certificate'],['జనన','Birth certificate'],['ఆదాయ certificate','Income certificate']]){
+    await input.fill(query)
+    await expect(panel.locator('.service-card')).toHaveCount(1)
+    await expect(panel.getByRole('link',{name,exact:true})).toBeVisible()
+  }
+  await input.fill('छात्रवृत्ति certificate')
+  await expect(panel.getByRole('heading',{name:/No services found/})).toBeVisible()
+  await panel.getByRole('button',{name:'Clear service search'}).click()
+  await expect(input).toHaveValue('')
+  await expect(panel.locator('.service-card')).toHaveCount(0)
+})

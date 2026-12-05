@@ -9,7 +9,7 @@ const robotsPath=path.resolve(scriptDir,'../public/robots.txt')
 const sitemapPath=path.resolve(scriptDir,'../public/sitemap.xml')
 const robots=fs.readFileSync(robotsPath,'utf8')
 const sitemap=fs.readFileSync(sitemapPath,'utf8')
-const render=fs.readFileSync(path.resolve(root,'render.yaml'),'utf8')
+const render=fs.readFileSync(path.resolve(root,'render.yaml'),'utf8').replace(/\r\n/g,'\n')
 const lines=new Set(robots.split(/\r?\n/))
 const privateRoutes=[
   '/admin',

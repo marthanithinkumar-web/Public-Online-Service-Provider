@@ -480,3 +480,9 @@ The published service snapshot now revalidates on demand after 15 minutes. A req
 ### December 4 — Authentication connection recovery
 
 Client and administrator sign-in now distinguish an unavailable health check from a completed connection. Retry connection sends only a health request. A forced retry bypasses the cached result but joins any in-flight probe, and expiry of an older result cannot clear a newer request. Credentials still use the existing login endpoint and retry policy. The browser fixtures cover both forms, including submitting while a retried probe remains in flight beyond the old cache window. Provider qualification, source recovery and earlier outstanding requirements remain open.
+
+### December 5 — Local-first milestones and multilingual service search
+
+Develop and test each milestone in a local checkout synchronized with GitHub main. Publish one consolidated commit and PR per tested milestone, squash merge after CI passes, and verify deployment. Preserve existing worktrees, keep external AI disabled pending verified billing protection, and keep tests isolated from production data.
+
+The homepage and client dashboard share Unicode-aware service search. Hindi and Telugu catalog text and keywords retain their letters and vowel signs. Mixed-language searches require every significant term to match. Browser fixtures cover both scripts, mixed queries, empty results and clearing. Cross-language translation and live provider qualification remain open.
