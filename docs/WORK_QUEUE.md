@@ -486,3 +486,7 @@ Client and administrator sign-in now distinguish an unavailable health check fro
 Develop and test each milestone in a local checkout synchronized with GitHub main. Publish one consolidated commit and PR per tested milestone, squash merge after CI passes, and verify deployment. Preserve existing worktrees, keep external AI disabled pending verified billing protection, and keep tests isolated from production data.
 
 The homepage and client dashboard share Unicode-aware service search. Hindi and Telugu catalog text and keywords retain their letters and vowel signs. Mixed-language searches require every significant term to match. Browser fixtures cover both scripts, mixed queries, empty results and clearing. Cross-language translation and live provider qualification remain open.
+
+### Scholarship filter reset and outage recovery
+
+The scholarship directory can retry a failed feed request while preserving the current search and sorting. Reset filters restores the query, category, study level, region and default deadline sort in one action using the current active listings. The Chromium fixture covers an outage, recovery, combined filters, empty results and exclusion of closed listings after reset.
