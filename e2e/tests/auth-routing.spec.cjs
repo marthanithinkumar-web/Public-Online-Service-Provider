@@ -601,3 +601,46 @@ test('service search matches Hindi, Telugu and mixed-script catalog terms', asyn
   await expect(input).toHaveValue('')
   await expect(panel.locator('.service-card')).toHaveCount(0)
 })
+
+test('scholarship filters survive a feed retry and reset together without refetching',async({page})=>{
+  let available=false
+  let reads=0
+  const base={status:'active',source_type:'official',provider:'Example',source_name:'Example',
+    status_evidence:'Applications are open',application_status:'open',source_checked_at:new Date().toISOString()}
+  const items=[
+    {...base,id:'1',slug:'alpha',title:'Alpha award',category:'Merit',region:'Telangana',education_level:'Degree'},
+    {...base,id:'2',slug:'beta',title:'Beta award',category:'Research',region:'Kerala',education_level:'PG'},
+    {...base,id:'3',slug:'closed',title:'Closed award',application_status:'closed'}
+  ]
+  const feed=route=>{
+    reads++
+    return available?route.fulfill({json:{items,count:items.length}}):route.fulfill({status:503,body:''})
+  }
+  await page.route('**/data/scholarships.json',feed)
+  await page.route('**/api/scholarships/**',feed)
+  await page.goto('/scholarships')
+  const search=page.getByRole('textbox',{name:'Search scholarships'})
+  await expect(page.getByRole('alert')).toContainText('temporarily unavailable')
+  await search.fill('award')
+  await page.getByRole('combobox',{name:'Sort',exact:true}).selectOption('title')
+  available=true
+  await page.getByRole('button',{name:'Try again'}).click()
+  await expect(page.getByText('2 active scholarships',{exact:true})).toBeVisible()
+  await expect(search).toHaveValue('award')
+  await expect(page.getByRole('combobox',{name:'Sort',exact:true})).toHaveValue('title')
+  const baseline=reads
+  await page.getByRole('combobox',{name:'Category',exact:true}).selectOption('Merit')
+  await page.getByRole('combobox',{name:'Study level',exact:true}).selectOption('Degree')
+  await page.getByRole('combobox',{name:'Region',exact:true}).selectOption('Telangana')
+  await expect(page.getByRole('heading',{name:'Alpha award'})).toBeVisible()
+  await expect(page.getByText('1 active scholarship',{exact:true})).toBeVisible()
+  await page.getByRole('combobox',{name:'Region',exact:true}).selectOption('Kerala')
+  await expect(page.getByRole('heading',{name:'No active scholarship matches'})).toBeVisible()
+  await page.getByRole('button',{name:'Reset filters'}).click()
+  await expect(search).toHaveValue('')
+  for(const label of ['Category','Study level','Region'])await expect(page.getByRole('combobox',{name:label,exact:true})).toHaveValue('')
+  await expect(page.getByRole('combobox',{name:'Sort',exact:true})).toHaveValue('deadline')
+  await expect(page.getByText('2 active scholarships',{exact:true})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Closed award'})).toHaveCount(0)
+  expect(reads).toBe(baseline)
+})
