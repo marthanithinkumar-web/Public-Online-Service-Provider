@@ -644,3 +644,17 @@ test('scholarship filters survive a feed retry and reset together without refetc
   await expect(page.getByRole('heading',{name:'Closed award'})).toHaveCount(0)
   expect(reads).toBe(baseline)
 })
+
+test('admin job sources report a degraded check and its consecutive failures',async({page})=>{
+  await installSession(page,{isAdmin:true})
+  await page.route('**/api/**',route=>route.fulfill({json:{}}))
+  await page.route('**/api/admin/job-sources',route=>route.fulfill({json:{items:[{
+    key:'fixture',name:'Fixture board',listing_url:'https://example.gov.in/',
+    last_sync_status:'degraded',consecutive_failures:2,last_successful_sync_at:'2026-11-19T10:00:00Z'
+  }]}}))
+  await page.goto('/admin/jobs')
+  const board=page.locator('.job-source-health article').filter({hasText:'Fixture board'})
+  await expect(board).toContainText('Check degraded')
+  await expect(board).toContainText('2 consecutive failures')
+  await expect(board.locator('.healthy')).toHaveCount(0)
+})
