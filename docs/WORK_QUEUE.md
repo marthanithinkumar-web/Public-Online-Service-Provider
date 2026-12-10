@@ -494,3 +494,7 @@ The scholarship directory can retry a failed feed request while preserving the c
 ### Job filter results during outages
 
 The jobs directory hides the previous query's notice cards while a filter request is pending or has failed. Retry keeps the selected filters. The browser regression switches from a government notice to the private filter, holds the response, fails both feeds, and verifies that retry shows only the private notice.
+
+### Official job source health reporting
+
+The public directory and Job Feed Management show the same source status, completed check time, prior successful check and consecutive failure count. A degraded source no longer appears healthy in the dashboard. Upstream recovery remains open, including the UPSC recruitment listing that returned HTTP 404 in the December 5 snapshot.

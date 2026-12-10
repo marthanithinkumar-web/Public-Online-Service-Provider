@@ -251,3 +251,26 @@ test('job filter changes hide prior notices while loading and after failure, the
   await expect(cards).toContainText(privateJob.title)
   await expect(page).toHaveURL(/type=private/)
 })
+
+test('official source health distinguishes a current failure from an earlier successful check',async({page})=>{
+  const source={key:'board',name:'Fixture board',listing_url:'https://example.gov.in/jobs',
+    last_sync_status:'failed',last_sync_completed_at:'2026-12-05T10:00:00Z',
+    last_successful_sync_at:'2026-11-19T10:00:00Z',consecutive_failures:35}
+  const sources=[source,{...source,key:'degraded',name:'Degraded board',last_sync_status:'degraded',consecutive_failures:1},
+    {...source,key:'healthy',name:'Healthy board',last_sync_status:'success',consecutive_failures:0},
+    {key:'new',name:'New board',listing_url:source.listing_url}]
+  await page.route('**/data/jobs.json',route=>route.fulfill({json:{items:[],sources}}))
+  await page.route('**/api/jobs/**',route=>route.fulfill({json:{items:[],total:0}}))
+  await page.goto('/jobs')
+  const failed=page.getByRole('link',{name:/Fixture board/})
+  await expect(failed).toContainText('Check failed')
+  await expect(failed).toContainText('Last completed check')
+  await expect(failed).toContainText('Last successful check')
+  await expect(failed).toContainText('35 consecutive failures')
+  const degraded=page.getByRole('link',{name:/Degraded board/})
+  await expect(degraded).toContainText('Check degraded')
+  await expect(degraded).toContainText('1 consecutive failure')
+  await expect(degraded.locator('.healthy')).toHaveCount(0)
+  await expect(page.getByRole('link',{name:/Healthy board/})).toContainText('Check succeeded')
+  await expect(page.getByRole('link',{name:/New board/})).toContainText('Awaiting first check')
+})
