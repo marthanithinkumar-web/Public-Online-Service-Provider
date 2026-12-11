@@ -546,3 +546,21 @@ def test_date_only_deadline_today_is_not_silently_closed_or_apply_now():
     )
     after_business_hours = datetime(2026, 11, 14, 18, 0, tzinfo=timezone.utc)
     assert item.deadline_status(now=after_business_hours) == 'deadline_today'
+
+def test_upsc_active_advertisements_use_official_documents_and_ignore_posting_dates():
+    pdf = 'https://www.upsc.gov.in/uploads/2026/11/AdvtNo-14-2026-Engl.pdf'
+    record = {'advertisementNumber': '14 - 2026', 'displayTitle': 'Advertisement No. - 14 - 2026',
+              'postingDate': '27/11/2026', 'availableUpTo': '31/12/2099', 'pdfEnglishUrl': pdf}
+    records = [record, record, dict(record, advertisementNumber='15/2026', pdfEnglishUrl='https://example.org/ad.pdf')]
+    frame = json.dumps([1, '19:' + json.dumps({'advertisements': records})])
+    html = f'<script>self.__next_f.push(bad)</script><script>self.__next_f.push({frame})</script>'
+    items = parse_upsc(html, SOURCE_BY_KEY['upsc'].listing_url)
+    assert [(item.external_id, item.official_notice_url) for item in items] == [('14/2026', pdf)]
+    assert items[0].deadline is None
+    assert target_status(items[0]) == 'needs_review'
+
+
+def test_upsc_navigation_and_apply_links_are_not_notices():
+    html = '<li>Advertisement No. 14 <a href="/archived-advertisements/">Archive</a></li>'
+    html += '<li>Advertisement No. 14 <a href="https://upsconline.nic.in/">Apply Now</a></li>'
+    assert parse_upsc(html, SOURCE_BY_KEY['upsc'].listing_url) == []
