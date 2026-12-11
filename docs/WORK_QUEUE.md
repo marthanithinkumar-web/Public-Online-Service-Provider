@@ -502,3 +502,7 @@ The public directory and Job Feed Management show the same source status, comple
 ### UPSC recruitment advertisement discovery
 
 UPSC moved its current recruitment listings to /advertisements/. Read the active advertisement number and official PDF from the page data, preserve older linked notices, and ignore archive and application navigation. Upload and archive-retention dates cannot qualify a listing for publication. Notices without a confirmed application deadline remain in review.
+
+### UPSC advertisement application windows
+
+The snapshot reads the shared opening day, closing day and cutoff from official UPSC advertisement PDFs. Conflicting or incomplete windows stay in review. Eligibility and fees specific to individual posts remain in the official advertisement. The shared publication rule holds future openings until their local opening day and expires a notice at the stated cutoff.
