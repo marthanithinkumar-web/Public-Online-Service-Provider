@@ -540,3 +540,24 @@ def test_job_model_deadline_status_uses_the_job_timezone():
     )
     now = datetime(2026, 11, 15, 0, 30, tzinfo=timezone.utc)  # 19:30 EST on 14 Nov
     assert job.deadline_status(now=now) == 'deadline_today'
+
+def test_upsc_publication_observes_the_entire_ist_application_window(monkeypatch):
+    from app.jobs.rules import target_status
+
+    item = JobItem(external_id='test', title='Advertisement', organization='UPSC',
+                   official_notice_url='https://www.upsc.gov.in/uploads/2099/11/AdvtNo-test.pdf', confidence=0.84)
+    closing = 'Closing date for submission of online recruitment application through website is 1800 Hrs on '
+    text = 'Online recruitment applications to the above posts from 12-12-2099. ' + closing + '18-12-2099.'
+    monkeypatch.setattr(notice_enrichment, '_download_pdf', lambda *args, **kwargs: b'fixture')
+    monkeypatch.setattr(notice_enrichment, '_pdf_text', lambda data: text)
+    notice_enrichment.enrich_job_item(item)
+    assert (item.application_start_date, item.deadline, item.deadline_cutoff_time) == (
+        date(2099, 12, 12), date(2099, 12, 18), time(18))
+    for instant, expected in [
+        ('2099-12-11T18:29:00+00:00', 'needs_review'), ('2099-12-11T18:30:00+00:00', 'published'),
+        ('2099-12-18T12:29:00+00:00', 'published'), ('2099-12-18T12:30:00+00:00', 'expired'),
+    ]:
+        assert target_status(item, now=datetime.fromisoformat(instant)) == expected
+    assert notice_enrichment._upsc_application_window(text + closing + '19-12-2099.') is None
+    assert notice_enrichment._upsc_application_window(closing + '18-12-2099.') is None
+    assert notice_enrichment._upsc_application_window(text.replace('1800', '2560')) is None

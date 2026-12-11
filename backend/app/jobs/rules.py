@@ -39,6 +39,8 @@ def target_status(item, today=None, allow_missing_deadline=False, missing_deadli
         return 'expired'
     else:
         return 'needs_review'
+    if item.application_start_date and today < item.application_start_date:
+        return 'needs_review'
     complete = bool(item.title and item.organization and item.official_notice_url and item.deadline)
     return 'published' if complete and item.confidence >= 0.8 else 'needs_review'
 

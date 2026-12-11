@@ -81,6 +81,27 @@ def _fee(text):return _first(text,(r'(?:application fee|examination fee|fee paya
 def _salary(text):return _first(text,(r'((?:pay level|level)[- ]?\s*\d+\s*\(?\s*(?:₹|rs\.?)[^.;]{3,100})',r'((?:₹|rs\.?)\s*[\d,]+\s*(?:-|–|to)\s*(?:₹|rs\.?)?\s*[\d,]+[^.;]{0,80})'),180)
 def _vacancies(text):
     value=_first(text,(r'(?:total|approximately|tentative(?:ly)?)\s+(?:number of\s+)?vacanc(?:y|ies)\s*(?:are|is|:)\s*([\d,]+)',r'vacanc(?:y|ies)\s*[:\-]\s*([\d,]+)'),30);return f'{value} vacancies' if value and re.fullmatch(r'[\d,]+',value) else value
+def _upsc_application_window(text):
+    date_token = r'(\d{2}-\d{2}-\d{4})'
+    starts = set(re.findall(r'\bto the above posts from\s+' + date_token, text, re.I))
+    ends = set(re.findall(
+        r'\bclosing date for submission of online recruitment application through website is\s+'
+        r'(\d{4})\s+hrs\s+on\s+' + date_token, text, re.I,
+    ))
+    if len(starts) != 1 or len(ends) != 1:
+        return None
+    clock, end_date = ends.pop()
+    try:
+        start = datetime.strptime(starts.pop(), '%d-%m-%Y').date()
+        end = datetime.strptime(end_date, '%d-%m-%Y').date()
+        cutoff = datetime.strptime(clock[:2] + ':' + clock[2:], '%H:%M').time()
+    except ValueError:
+        return None
+    if start <= end:
+        return start, end, cutoff
+    return None
+
+
 def enrich_job_item(item,session=None):
     """Inspect a linked allowlisted official HTML/PDF notice before publication."""
     url=str(getattr(item,'official_notice_url','') or '')
@@ -105,6 +126,15 @@ def enrich_job_item(item,session=None):
     if re.search(r'\b(final result|result of (?:the )?(?:recruitment|selection|examination)|selection list|selected candidates|admit card|call letter|answer key|score card|marks list|cancelled recruitment|recruitment cancelled)\b',f"{getattr(item, 'title', '')} {text[:1200]}",re.I):
         _add_warning(item,'notice_excluded_result_only')
         return item
+    parsed_url = urlparse(url)
+    if (parsed_url.hostname in {'upsc.gov.in', 'www.upsc.gov.in'}
+            and re.fullmatch(r'/uploads/[^?#]+/AdvtNo[^/]*\.pdf', parsed_url.path, re.I)):
+        # The dates apply across posts, while qualifications and fees can differ.
+        window = _upsc_application_window(text)
+        if window:
+            item.application_start_date, item.deadline, item.deadline_cutoff_time = window
+            item.deadline_timezone = 'Asia/Kolkata'
+        return item
     if not getattr(item,'qualification',None):item.qualification=_qualification(text)
     if not getattr(item,'age_limit',None):item.age_limit=_age(text)
     if not getattr(item,'application_fee',None):item.application_fee=_fee(text)
@@ -118,7 +148,6 @@ def enrich_job_item(item,session=None):
         item.deadline_cutoff_time=cutoff_time
         item.deadline_timezone='Asia/Kolkata'
     if deadline is None:
-        parsed_url = urlparse(url)
         organization = str(getattr(item, 'organization', '') or '').lower()
         # DRDO's official vacancy detail pages label the application closing
         # date as "End Date". Interpret that field only on DRDO vacancy-detail
