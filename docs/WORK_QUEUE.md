@@ -498,3 +498,7 @@ The jobs directory hides the previous query's notice cards while a filter reques
 ### Official job source health reporting
 
 The public directory and Job Feed Management show the same source status, completed check time, prior successful check and consecutive failure count. A degraded source no longer appears healthy in the dashboard. Upstream recovery remains open, including the UPSC recruitment listing that returned HTTP 404 in the December 5 snapshot.
+
+### UPSC recruitment advertisement discovery
+
+UPSC moved its current recruitment listings to /advertisements/. Read the active advertisement number and official PDF from the page data, preserve older linked notices, and ignore archive and application navigation. Upload and archive-retention dates cannot qualify a listing for publication. Notices without a confirmed application deadline remain in review.

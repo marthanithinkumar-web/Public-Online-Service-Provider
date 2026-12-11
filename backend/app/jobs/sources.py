@@ -716,8 +716,52 @@ def parse_employment_news(html, base_url):
     return items
 
 
+def _upsc_advertisements(document):
+    """Read the active listing component's serialized data without executing scripts."""
+    decoder = json.JSONDecoder()
+    for script in document.scripts:
+        text = script['text'].strip()
+        prefix = 'self.__next_f.push('
+        if not text.startswith(prefix):
+            continue
+        try:
+            frame, _ = decoder.raw_decode(text[len(prefix):])
+        except ValueError:
+            continue
+        if not isinstance(frame, list) or len(frame) != 2 or frame[0] != 1 or not isinstance(frame[1], str):
+            continue
+        for match in re.finditer(r'"advertisements"\s*:\s*(?=\[)', frame[1]):
+            try:
+                records, _ = decoder.raw_decode(frame[1], match.end())
+            except ValueError:
+                continue
+            for record in records:
+                if not isinstance(record, dict):
+                    continue
+                number = record.get('advertisementNumber')
+                pdf = record.get('pdfEnglishUrl')
+                if not isinstance(number, str) or not re.fullmatch(r'\d+\s*[-/]\s*\d{4}', number.strip()):
+                    continue
+                if not isinstance(pdf, str) or not re.fullmatch(
+                    r'https://(?:www\.)?upsc\.gov\.in/uploads/[\w./%()-]+\.pdf', pdf, re.I
+                ):
+                    continue
+                yield JobItem(
+                    external_id=re.sub(r'\s*[-/]\s*', '/', number.strip()),
+                    title=clean(record.get('displayTitle') or f'Advertisement No. {number}'),
+                    organization='Union Public Service Commission (UPSC)',
+                    official_notice_url=pdf,
+                    application_url='https://upsconline.nic.in/',
+                    confidence=0.84,
+                    warnings=['Post-specific deadline and eligibility require review of the official advertisement.'],
+                )
+
+
 def parse_upsc(html, base_url):
     document = parse_html(html)
+    current = {item.external_id: item for item in _upsc_advertisements(document)}
+    if current:
+        return list(current.values())
     items = []
     seen = set()
     candidates = []
@@ -730,12 +774,14 @@ def parse_upsc(html, base_url):
         if not re.search(r'advertisement\s*(?:no\.?|number)', f'{text} {context}', re.I):
             continue
         href = urljoin(base_url, link)
+        if not re.fullmatch(r'https://(?:www\.)?upsc\.gov\.in/[^?#]+\.pdf(?:[?#].*)?', href, re.I):
+            continue
         signature = (text.lower(), href)
         if signature in seen or len(text) < 5:
             continue
         seen.add(signature)
         advert = re.search(r'(?:advt\.?|advertisement)\s*(?:no\.?|number)?\s*[:.-]?\s*([A-Za-z0-9/.-]+)', context, re.I)
-        deadline = parse_date(context) if re.search(r'last date|closing date|deadline', context, re.I) else None
+        deadline = parse_explicit_deadline(context)
         items.append(JobItem(
             external_id=advert.group(1) if advert else f'upsc-{index}-{text[:60]}',
             title=text,
@@ -837,7 +883,7 @@ SOURCE_DEFINITIONS = (
         allow_missing_deadline=True,
     ),
     SourceDefinition('rrb', 'Railway Recruitment Board', 'https://www.rrbcdg.gov.in/', parse_rrb, allow_missing_deadline=True, missing_deadline_max_age_days=60),
-    SourceDefinition('upsc', 'Union Public Service Commission', 'https://www.upsc.gov.in/recruitment/recruitment-advertisement', parse_upsc, allow_missing_deadline=True),
+    SourceDefinition('upsc', 'Union Public Service Commission', 'https://www.upsc.gov.in/advertisements/', parse_upsc, allow_missing_deadline=True),
     SourceDefinition('mha_ib', 'Intelligence Bureau / Ministry of Home Affairs', 'https://www.mha.gov.in/en/notifications/vacancies?title=Intelligence%20Bureau', parse_mha_ib, allow_missing_deadline=True, missing_deadline_max_age_days=60),
     SourceDefinition('tgprb', 'Telangana Police Recruitment Board', 'https://www.tgprb.in/', parse_tgprb, allow_missing_deadline=True, missing_deadline_max_age_days=60),
     SourceDefinition('india_post_gds', 'India Post — GDS Online Engagement', 'https://www.indiapost.gov.in/gdsonlineengagement', parse_india_post_gds),
