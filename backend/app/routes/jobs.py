@@ -73,6 +73,11 @@ def _deadline_state(item, now_utc):
             return 'unverified', None, None, None
         timezone_name = str(item.get('deadline_timezone') or 'Asia/Kolkata').strip()
         local = now_utc.astimezone(ZoneInfo(timezone_name))
+        raw_start = item.get('application_start_date')
+        if raw_start is not None:
+            start = date.fromisoformat(raw_start)
+            if start.isoformat() != raw_start or start > local.date():
+                return 'unverified', None, None, None
         raw_cutoff = str(item.get('deadline_cutoff_time') or '').strip()
         cutoff = datetime_time.fromisoformat(raw_cutoff) if raw_cutoff else None
     except (TypeError, ValueError, KeyError):
