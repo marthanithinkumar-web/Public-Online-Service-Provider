@@ -508,3 +508,7 @@ UPSC moved its current recruitment listings to /advertisements/. Read the active
 The snapshot reads the shared opening day, closing day and cutoff from official UPSC advertisement PDFs. Conflicting or incomplete windows stay in review. Eligibility and fees specific to individual posts remain in the official advertisement. The shared publication rule holds future openings until their local opening day and expires a notice at the stated cutoff.
 
 The public jobs API, browser fallback and SEO build also verify any opening date in a saved snapshot. A future or invalid opening date excludes a notice even if its saved status says open. Older notices without an opening date still use the existing verification and deadline rules.
+
+### Job detail assistance fee accuracy
+
+Public job notices quote the assistance fee only after receiving a valid price from the fee endpoint. A confirmed zero fee is displayed. While the price is loading or unavailable, both application links remain available and the notice asks the applicant to confirm fees before payment.
