@@ -202,8 +202,12 @@ test('job snapshot rejects invalid publication evidence and duplicate listings',
   jobs[6].application_url='http://example.gov.in/apply'
   jobs[7].official_notice_url=''
   jobs[8].slug=jobs[0].slug
+  jobs[9].application_start_date=dateFromToday(1)
+  jobs[10].application_start_date='2026-02-30'
+  jobs[11].application_start_date=dateFromToday(0)
   await openJobs(page,jobs)
-  await expect(page.locator('.job-card')).toHaveCount(4)
+  await expect(page.locator('.job-card')).toHaveCount(2)
+  await expect(page.getByText(jobs[11].title,{exact:true})).toBeVisible()
   await expect(page.getByText('Engineering Assistant 1',{exact:true})).toBeVisible()
   await expect(page.getByText('Engineering Assistant 2',{exact:true})).toHaveCount(0)
 })

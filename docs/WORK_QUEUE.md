@@ -506,3 +506,5 @@ UPSC moved its current recruitment listings to /advertisements/. Read the active
 ### UPSC advertisement application windows
 
 The snapshot reads the shared opening day, closing day and cutoff from official UPSC advertisement PDFs. Conflicting or incomplete windows stay in review. Eligibility and fees specific to individual posts remain in the official advertisement. The shared publication rule holds future openings until their local opening day and expires a notice at the stated cutoff.
+
+The public jobs API, browser fallback and SEO build also verify any opening date in a saved snapshot. A future or invalid opening date excludes a notice even if its saved status says open. Older notices without an opening date still use the existing verification and deadline rules.

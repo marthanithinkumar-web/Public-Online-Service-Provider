@@ -263,3 +263,16 @@ def test_govt_alias_searches_job_type_with_other_terms(client, tmp_path, monkeyp
     ])
     response = client.get('/api/jobs/', query_string={'q': 'govt engineering'})
     assert [item['slug'] for item in response.get_json()['items']] == ['public-engineer']
+
+def test_snapshot_jobs_wait_for_local_opening_date(monkeypatch, tmp_path):
+    midnight = datetime(2026, 12, 12, 18, 30, tzinfo=timezone.utc)
+    def listing(slug, starts):
+        return dict(_job(slug, deadline=date(2026, 12, 20), checked_at=_timestamp(midnight)), application_start_date=starts)
+    _write_snapshot(monkeypatch, tmp_path, [
+        listing('opens-at-midnight', '2026-12-13'), listing('legacy', None),
+        listing('invalid', '2026-02-30'), listing('noncanonical', '20261213'),
+    ])
+    before = jobs_route._public_snapshot_jobs(now=midnight - timedelta(seconds=1))
+    after = jobs_route._public_snapshot_jobs(now=midnight)
+    assert {item['slug'] for item in before} == {'legacy'}
+    assert {item['slug'] for item in after} == {'legacy', 'opens-at-midnight'}
