@@ -278,3 +278,32 @@ test('official source health distinguishes a current failure from an earlier suc
   await expect(page.getByRole('link',{name:/Healthy board/})).toContainText('Check succeeded')
   await expect(page.getByRole('link',{name:/New board/})).toContainText('Awaiting first check')
 })
+
+test('job detail quotes only a confirmed assistance fee and keeps both application links',async({page})=>{
+  const job=makeJobs()[0]
+  await page.route('**/data/jobs.json',route=>route.fulfill({json:{items:[job],sources:[]}}))
+  let reply={status:503,body:''}
+  let release
+  const wait=new Promise(resolve=>{release=resolve})
+  await page.route('**/api/fees/job-assistance',async route=>{
+    await wait
+    await route.fulfill(reply)
+  })
+  const assistance=page.getByRole('link',{name:/Apply with assistance/})
+  const direct=page.getByRole('link',{name:/Apply directly on official website/})
+  const feeResponse=()=>page.waitForResponse(r=>r.url().endsWith('/api/fees/job-assistance'))
+  const firstResponse=feeResponse()
+  try{
+    await page.goto('/jobs/'+job.slug,{waitUntil:'domcontentloaded'})
+    await expect(assistance).toHaveText('Apply with assistance')
+    await expect(direct).toHaveAttribute('href',job.application_url)
+  }finally{release()}
+  await firstResponse
+  await expect(assistance).toHaveText('Apply with assistance')
+  for(const [value,label] of [[null,'Apply with assistance'],['','Apply with assistance'],[0,'Apply with assistance — ₹0'],[47.5,'Apply with assistance — ₹47.5']]){
+    reply={json:{price_inr:value}}
+    await Promise.all([feeResponse(),page.reload({waitUntil:'domcontentloaded'})])
+    await expect(assistance).toHaveText(label)
+    await expect(assistance).toHaveAttribute('href','/services/apply-government-job?job='+job.slug)
+  }
+})
