@@ -5,7 +5,6 @@ import { apiBase } from './apiBase'
 const AUTH_TIMEOUT_MS = 60000
 const WARM_TIMEOUT_MS = 60000
 const api = axios.create({ baseURL: apiBase, timeout: AUTH_TIMEOUT_MS })
-const apiOrigin = apiBase.replace(/\/api\/?$/, '')
 let warmPromise: Promise<boolean> | null = null
 
 let lastWarmResult: {ready:boolean; expiresAt:number} | null = null
@@ -15,14 +14,20 @@ export function warmAuthServer(force=false): Promise<boolean>{
   if(!force && lastWarmResult && Date.now()<lastWarmResult.expiresAt){
     return Promise.resolve(lastWarmResult.ready)
   }
-  warmPromise=axios.get(`${apiOrigin}/health`,{timeout:WARM_TIMEOUT_MS})
-    .then(()=>true)
+  // Probe Flask's automatic OPTIONS response on the CORS-enabled login route.
+  // No credentials or login payload are sent. Reject redirects and SPA fallbacks.
+  const controller=new AbortController()
+  const timeout=setTimeout(()=>controller.abort(),WARM_TIMEOUT_MS)
+  warmPromise=fetch(`${apiBase}/auth/login?probe=connection`,{
+    method:'OPTIONS',credentials:'omit',redirect:'error',signal:controller.signal,
+  })
+    .then(async response=>response.ok && (await response.text()).trim()==='')
     .catch(()=>false)
     .then(ready=>{
       lastWarmResult={ready,expiresAt:Date.now()+15000}
       return ready
     })
-    .finally(()=>{warmPromise=null})
+    .finally(()=>{clearTimeout(timeout);warmPromise=null})
   return warmPromise
 }
 
