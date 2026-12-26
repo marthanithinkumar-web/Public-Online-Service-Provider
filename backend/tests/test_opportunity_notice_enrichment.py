@@ -85,3 +85,48 @@ def test_pdf_notice_with_document_id_path_extracts_explicit_deadline(monkeypatch
     item=jobs.enrich_job_item(Item())
     assert downloaded == [Item.official_notice_url]
     assert item.deadline == date(2026, 11, 13)
+
+
+def _text_pdf():
+    text = (
+        b"BT /F1 12 Tf 72 720 Td "
+        b"(Notice of Combined Higher Secondary Examination.) Tj "
+        b"0 -18 Td (Dates for submission of online applications: 07.09.2026 to 30.09.2026.) Tj "
+        b"0 -18 Td (Essential Educational Qualification: Degree in Civil Engineering from a recognized University.) Tj "
+        b"0 -18 Td (Age limit: 18 to 30 years.) Tj ET"
+    )
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(text), text),
+    ]
+    data = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for number, obj in enumerate(objects, 1):
+        offsets.append(len(data))
+        data.extend(b"%d 0 obj\n%s\nendobj\n" % (number, obj))
+    xref = len(data)
+    data.extend(b"xref\n0 %d\n0000000000 65535 f \n" % len(offsets))
+    for offset in offsets[1:]:
+        data.extend(b"%010d 00000 n \n" % offset)
+    data.extend(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(offsets), xref))
+    return bytes(data)
+
+
+def test_actual_pdf_parser_extracts_job_notice_and_rejects_invalid_pdf(monkeypatch):
+    class Item:
+        official_notice_url = 'https://ssc.gov.in/chsl.pdf'
+        qualification = age_limit = application_fee = vacancies = salary = None
+        application_start_date = deadline = None
+        summary = 'Official SSC recruitment notice.'
+
+    pdf = _text_pdf()
+    monkeypatch.setattr(jobs, '_download_pdf', lambda url, session=None: pdf)
+    item = jobs.enrich_job_item(Item())
+    assert item.application_start_date == date(2026, 9, 7)
+    assert item.deadline == date(2026, 9, 30)
+    assert 'Civil Engineering' in item.qualification
+    assert '18 to 30' in item.age_limit
+    assert jobs._pdf_text(b'%PDF-1.4\nnot a valid PDF') == ''
