@@ -199,11 +199,11 @@ test('client login waits for the in-flight Render API warm-up before posting cre
   await page.route('**/api/**', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
   })
-  await page.route('**/health', async (route) => {
+  await page.route('**/api/auth/login?probe=connection', async (route) => {
     healthStarted = true
     await warmupGate
     healthFinished = true
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok' }) })
+    await route.fulfill({ status: 200, body: '' })
   })
   await page.route('**/api/auth/login', async (route) => {
     loginRequestedBeforeWarmup = !healthFinished
@@ -254,11 +254,11 @@ test('administrator login also waits for the in-flight Render API warm-up', asyn
   await page.route('**/api/**', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
   })
-  await page.route('**/health', async (route) => {
+  await page.route('**/api/auth/login?probe=connection', async (route) => {
     healthStarted = true
     await warmupGate
     healthFinished = true
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok' }) })
+    await route.fulfill({ status: 200, body: '' })
   })
   await page.route('**/api/auth/login', async (route) => {
     loginRequestedBeforeWarmup = !healthFinished
@@ -550,11 +550,15 @@ for (const path of ['/login','/admin/login']) {
     let healthCalls=0,loginCalls=0
     let release
     const waiting=new Promise(resolve=>{release=resolve})
-    await page.route('**/health',async route=>{
+    await page.route('**/api/auth/login?probe=connection',async route=>{
+      expect(route.request().method()).toBe('OPTIONS')
+      expect(route.request().postData()).toBeNull()
+      expect(await route.request().headerValue('authorization')).toBeNull()
+      expect(await route.request().headerValue('cookie')).toBeNull()
       healthCalls++
       if(healthCalls===1)return route.fulfill({status:503,json:{status:'starting'}})
       await waiting
-      return route.fulfill({json:{status:'ok'}})
+      return route.fulfill({status:200,body:''})
     })
     await page.route('**/api/auth/login',route=>{
       loginCalls++
